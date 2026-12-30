@@ -16,6 +16,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-26' }}
@@ -52,3 +55,13 @@ jobs:
           name: FreeChessIOS-unsigned-ipa
           path: FreeChessIOS-unsigned.ipa
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="unsigned-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" FreeChessIOS-unsigned.ipa \
+            --title "FreeChess iOS — Unsigned IPA #${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned iOS IPA built by GitHub Actions from commit ${GITHUB_SHA}. Not signed for App Store distribution." \
+            --prerelease
