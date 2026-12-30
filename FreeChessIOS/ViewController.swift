@@ -35,7 +35,7 @@ final class ViewController: UIViewController {
 
     private lazy var menuButton: UIButton = {
         let btn = UIButton(type: .system)
-        btn.setTitle("\u2630", for: .normal)
+        btn.setTitle("\u{2630}", for: .normal)
         btn.titleLabel?.font = .systemFont(ofSize: 22, weight: .bold)
         btn.backgroundColor = UIColor.black.withAlphaComponent(0.75)
         btn.setTitleColor(.white, for: .normal)
@@ -59,7 +59,7 @@ final class ViewController: UIViewController {
 
     private lazy var statusLabel: UILabel = {
         let l = UILabel()
-        l.text = "FreeChess \u2022 WebView"
+        l.text = "FreeChess \u{2022} WebView"
         l.textColor = .lightGray
         l.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         l.textAlignment = .center
@@ -298,7 +298,7 @@ final class ViewController: UIViewController {
         guard let url = URL(string: "https://www.chess.com") else { return }
         let request = URLRequest(url: url)
         webView.load(request)
-        setStatus("Loading chess.com\u2026")
+        setStatus("Loading chess.com\u{2026}")
     }
 
     private func evaluate(_ js: String, completion: ((Any?) -> Void)? = nil) {
