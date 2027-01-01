@@ -9,6 +9,11 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* AppDelegate.swift */; };
 		A10000000000000000000002 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* ViewController.swift */; };
+		A10000000000000000000003 /* EngineBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* EngineBridge.swift */; };
+		A10000000000000000000004 /* EngineObjC.mm in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000017 /* EngineObjC.mm */; };
+		A10000000000000000000005 /* engine.mm in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000018 /* engine.mm */; };
+		A10000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000014 /* Assets.xcassets */; };
+		A10000000000000000000007 /* libstockfish.a in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000019 /* libstockfish.a */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -16,6 +21,14 @@
 		A10000000000000000000011 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		A10000000000000000000012 /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
 		A10000000000000000000013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A10000000000000000000015 /* FreeChessIOS-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "FreeChessIOS-Bridging-Header.h"; sourceTree = "<group>"; };
+		A10000000000000000000016 /* EngineBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineBridge.swift; sourceTree = "<group>"; };
+		A10000000000000000000017 /* EngineObjC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = EngineObjC.mm; sourceTree = "<group>"; };
+		A10000000000000000000018 /* engine.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = engine.mm; sourceTree = "<group>"; };
+		A10000000000000000000019 /* libstockfish.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libstockfish.a; path = FreeChessIOS/Engine/libstockfish.a; sourceTree = SOURCE_ROOT; };
+		A1000000000000000000001A /* engine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = engine.h; sourceTree = "<group>"; };
+		A1000000000000000000001B /* EngineObjC.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EngineObjC.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -23,6 +36,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000007 /* libstockfish.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -43,8 +57,24 @@
 				A10000000000000000000011 /* AppDelegate.swift */,
 				A10000000000000000000012 /* ViewController.swift */,
 				A10000000000000000000013 /* Info.plist */,
+				A10000000000000000000014 /* Assets.xcassets */,
+				A10000000000000000000015 /* FreeChessIOS-Bridging-Header.h */,
+				A10000000000000000000041 /* Engine */,
 			);
 			path = FreeChessIOS;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000041 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000016 /* EngineBridge.swift */,
+				A1000000000000000000001B /* EngineObjC.h */,
+				A10000000000000000000017 /* EngineObjC.mm */,
+				A1000000000000000000001A /* engine.h */,
+				A10000000000000000000018 /* engine.mm */,
+				A10000000000000000000019 /* libstockfish.a */,
+			);
+			path = Engine;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000050 /* Products */ = {
@@ -63,6 +93,7 @@
 			buildConfigurationList = A10000000000000000000080 /* Build configuration list for PBXNativeTarget "FreeChessIOS" */;
 			buildPhases = (
 				A10000000000000000000070 /* Sources */,
+				A10000000000000000000021 /* Resources */,
 				A10000000000000000000020 /* Frameworks */,
 			);
 			buildRules = (
@@ -107,6 +138,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000021 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000006 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A10000000000000000000070 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -114,6 +156,9 @@
 			files = (
 				A10000000000000000000001 /* AppDelegate.swift in Sources */,
 				A10000000000000000000002 /* ViewController.swift in Sources */,
+				A10000000000000000000003 /* EngineBridge.swift in Sources */,
+				A10000000000000000000004 /* EngineObjC.mm in Sources */,
+				A10000000000000000000005 /* engine.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -124,6 +169,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
@@ -142,6 +188,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
@@ -157,22 +204,47 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = FreeChessIOS/Info.plist;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait";
-				LD_RUNPATH_SEARCH_PATHS = (
+				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/Frameworks",
+					"$(PROJECT_DIR)/FreeChessIOS/Engine",
+					"$(PROJECT_DIR)/native",
+					"$(PROJECT_DIR)/sf/src",
 				);
-				MARKETING_VERSION = 1.0;
+				INFOPLIST_FILE = FreeChessIOS/Info.plist;
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/FreeChessIOS/Engine",
+					"$(PROJECT_DIR)/sf/src",
+				);
+				MARKETING_VERSION = 1.4;
+				OTHER_CFLAGS = (
+					"-I$(PROJECT_DIR)/sf/src",
+					"-I$(PROJECT_DIR)/native",
+					"-I$(PROJECT_DIR)/FreeChessIOS/Engine",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-std=c++17",
+					"-DNDEBUG",
+					"-DUSE_PTHREADS",
+					"-DIS_64BIT",
+					"-DUSE_POPCNT",
+					"-DUSE_NEON=8",
+				);
+				OTHER_LDFLAGS = (
+					"-lc++",
+					"-lstockfish",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.freechess.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "FreeChessIOS/FreeChessIOS-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -182,22 +254,47 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
+				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = FreeChessIOS/Info.plist;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait";
-				LD_RUNPATH_SEARCH_PATHS = (
+				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/Frameworks",
+					"$(PROJECT_DIR)/FreeChessIOS/Engine",
+					"$(PROJECT_DIR)/native",
+					"$(PROJECT_DIR)/sf/src",
 				);
-				MARKETING_VERSION = 1.0;
+				INFOPLIST_FILE = FreeChessIOS/Info.plist;
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/FreeChessIOS/Engine",
+					"$(PROJECT_DIR)/sf/src",
+				);
+				MARKETING_VERSION = 1.4;
+				OTHER_CFLAGS = (
+					"-I$(PROJECT_DIR)/sf/src",
+					"-I$(PROJECT_DIR)/native",
+					"-I$(PROJECT_DIR)/FreeChessIOS/Engine",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-std=c++17",
+					"-DNDEBUG",
+					"-DUSE_PTHREADS",
+					"-DIS_64BIT",
+					"-DUSE_POPCNT",
+					"-DUSE_NEON=8",
+				);
+				OTHER_LDFLAGS = (
+					"-lc++",
+					"-lstockfish",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.freechess.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "FreeChessIOS/FreeChessIOS-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
