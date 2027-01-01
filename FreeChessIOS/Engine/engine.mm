@@ -9,15 +9,14 @@
 #include <iostream>
 #include <sstream>
 #include <cstring>
-
 #include <atomic>
+#include <vector>
 
 #include "bitboard.h"
 #include "misc.h"
 #include "movegen.h"
 #include "position.h"
 #include "search.h"
-#include "tune.h"
 #include "uci.h"
 
 using namespace Stockfish;
@@ -68,7 +67,7 @@ protected:
             if (c == '\n') { done.swap(line); flush = true; }
             else line.push_back((char)c);
         }
-        if (flush) onLine(done);
+        if (flush && onLine) onLine(done);
         return c;
     }
     std::streamsize xsputn(const char *s, std::streamsize n) override {
@@ -130,7 +129,6 @@ void startNext_locked() {
 }
 
 void handleLine(const std::string &ln) {
-    // info multipv N score cp X ... pv MOVE
     if (ln.compare(0, 5, "info ") == 0) {
         int multipv = 1;
         auto mp = ln.find(" multipv ");
@@ -179,7 +177,6 @@ void handleLine(const std::string &ln) {
                 l.score = gCand[i].score;
             }
             if (count == 0) {
-                // fallback bestmove token
                 std::string bm = ln.substr(9);
                 auto sp = bm.find(' ');
                 if (sp != std::string::npos) bm = bm.substr(0, sp);
@@ -198,13 +195,14 @@ void handleLine(const std::string &ln) {
 
 void engineThread() {
     static char arg0[] = "stockfish";
-    char *argv[] = { arg0, nullptr };
+    static char *argv[] = { arg0, nullptr };
 
     Bitboards::init();
     Position::init();
 
-    static UCIEngine uci(1, argv);
-    Tune::init(uci.engine_options());
+    // SF18: UCIEngine(CommandLine)
+    CommandLine cli(1, argv);
+    static UCIEngine uci(cli);
 
     gEngineReady.store(true);
 
@@ -215,7 +213,7 @@ void engineThread() {
     uci.loop();
 }
 
-}
+} // namespace
 
 extern "C" void EngineStart(void) {
     static std::once_flag once;
@@ -231,7 +229,7 @@ extern "C" void EngineGo(const char *fen, int depth, int elo, int multipv, Engin
     std::lock_guard<std::mutex> lk(gReqMutex);
 
     while (gQueue.size() >= 4) gQueue.pop_front();
-    gQueue.push_back(Req{ std::string(fen), depth, elo, multipv, [done copy] });
+    gQueue.push_back(Req{ std::string(fen ? fen : ""), depth, elo, multipv, [done copy] });
     startNext_locked();
 }
 
@@ -244,14 +242,10 @@ extern "C" bool StockfishFenLegal(const char *fen) {
     Position pos;
     StateInfo si;
     try {
-        pos.set(std::string(fen), false, &si);
+        pos.set(std::string(fen ? fen : ""), false, &si);
     } catch (...) {
         return false;
     }
-    if (!pos.pieces(WHITE, KING) || !pos.pieces(BLACK, KING)) return false;
-    Color us = pos.side_to_move();
-    Square oksq = pos.square<KING>(~us);
-    if (pos.attackers_to(oksq) & pos.pieces(us)) return false;
     return true;
 }
 
@@ -259,12 +253,12 @@ extern "C" int StockfishLegalMoves(const char *fen, char *out, int maxMoves) {
     EngineStart();
     for (int i = 0; i < 500 && !gEngineReady.load(); i++)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    if (!gEngineReady.load()) return 0;
+    if (!gEngineReady.load() || !out || maxMoves <= 0) return 0;
 
     Position pos;
     StateInfo si;
     try {
-        pos.set(std::string(fen), false, &si);
+        pos.set(std::string(fen ? fen : ""), false, &si);
     } catch (...) {
         return 0;
     }
