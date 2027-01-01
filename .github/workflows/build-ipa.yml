@@ -13,32 +13,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show VC
+      - name: Verify VC v1.3 + logo
         run: |
+          set -euo pipefail
           wc -c FreeChessIOS/ViewController.swift
-          head -5 FreeChessIOS/ViewController.swift
-          grep -n "orb\|orbPan\|openMenu\|FREECHESS" FreeChessIOS/ViewController.swift | head || true
+          grep -n "FREECHESS 1.3\|logoB64\|logoImage\|orbPan\|openMenu" FreeChessIOS/ViewController.swift | head
+          grep -n "CFBundleShortVersionString\|1.3" FreeChessIOS/Info.plist
 
-      - name: AppIcon
+      - name: AppIcon from logo (king hex)
         run: |
+          set -euo pipefail
           python3 << 'PY'
-          try:
-            from PIL import Image, ImageDraw
-            img = Image.new("RGB", (1024, 1024), (18, 18, 18))
-            d = ImageDraw.Draw(img)
-            d.ellipse([64, 64, 960, 960], fill=(125, 168, 83))
-            d.ellipse([220, 220, 804, 804], fill=(18, 18, 18))
-            d.ellipse([340, 340, 684, 684], fill=(125, 168, 83))
-            import pathlib
-            p = pathlib.Path("FreeChessIOS/Assets.xcassets/AppIcon.appiconset")
-            p.mkdir(parents=True, exist_ok=True)
-            img.save(p / "icon.png")
-            (p / "Contents.json").write_text('{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}')
-            pathlib.Path("FreeChessIOS/Assets.xcassets/Contents.json").write_text('{"info":{"author":"xcode","version":1}}')
-            print("icon ok")
-          except Exception as e:
-            print("icon skip", e)
+          import base64, pathlib, re
+          from PIL import Image
+          import io
+          # Extract embedded logo from ViewController
+          text = pathlib.Path('FreeChessIOS/ViewController.swift').read_text()
+          m = re.search(r'logoB64 = "([A-Za-z0-9+/=]+)"', text)
+          if not m:
+              raise SystemExit('logoB64 not found in VC')
+          data = base64.b64decode(m.group(1))
+          logo = Image.open(io.BytesIO(data)).convert('RGBA')
+          # Upscale to 1024 App Icon on black
+          logo = logo.resize((900, 900), Image.LANCZOS)
+          canvas = Image.new('RGB', (1024, 1024), (0, 0, 0))
+          canvas.paste(logo, ((1024-900)//2, (1024-900)//2), logo)
+          p = pathlib.Path('FreeChessIOS/Assets.xcassets/AppIcon.appiconset')
+          p.mkdir(parents=True, exist_ok=True)
+          canvas.save(p / 'icon.png', optimize=True)
+          (p / 'Contents.json').write_text('{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}')
+          pathlib.Path('FreeChessIOS/Assets.xcassets/Contents.json').write_text('{"info":{"author":"xcode","version":1}}')
+          print('AppIcon written', (p/'icon.png').stat().st_size)
           PY
+
+      - name: Patch pbxproj version + Assets
+        run: |
+          set -euo pipefail
+          sed -i '' 's/MARKETING_VERSION = 1.0;/MARKETING_VERSION = 1.3;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
+          sed -i '' 's/MARKETING_VERSION = 1.2;/MARKETING_VERSION = 1.3;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
+          sed -i '' 's/CURRENT_PROJECT_VERSION = 1;/CURRENT_PROJECT_VERSION = 3;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
+          sed -i '' 's/CURRENT_PROJECT_VERSION = 2;/CURRENT_PROJECT_VERSION = 3;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
+          grep MARKETING_VERSION FreeChessIOS.xcodeproj/project.pbxproj || true
 
       - name: Build unsigned
         run: |
@@ -53,7 +68,12 @@ jobs:
           test -n "$APP"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
           test -f "$APP/$EXEC"
+          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
+          echo "VERSION=$VER BUILD=$BUILD"
+          test "$VER" = "1.3"
           ls -la "$APP"
+          ls -la "$APP"/Assets.car 2>/dev/null || ls -la "$APP"/AppIcon* 2>/dev/null || echo 'no car yet'
           rm -rf Payload; mkdir Payload; cp -R "$APP" Payload/
           zip -yr FreeChess-unsigned.ipa Payload
           ls -lh FreeChess-unsigned.ipa
@@ -69,14 +89,23 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Release v1.2.0
+      - name: Release v1.3.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
-          name: FreeChess v1.2.0 — orb arrastrable + menu + icono
+          tag_name: v1.3.0
+          name: FreeChess v1.3.0 — logo rey + orbe + menu
           body: |
-            FIX: orbe FC verde arrastrable, menu full con X, icono.
+            **Version 1.3 (build 3)** — if KSign still shows 1.0, you installed the old IPA.
+
+            Changes:
+            - Logo FreeChess (rey + hexagono) en orbe del menu
+            - Logo como AppIcon
+            - Orbe arrastrable
+            - Menu pantalla completa con X
+            - Ocultar anuncios + recargar
+
             Unsigned: Sideloadly / Ksign / TrollStore.
+            Delete old FreeChess installs before installing this one.
           files: |
             FreeChess-unsigned.ipa
             FreeChess-unsigned.ipa.sha256
