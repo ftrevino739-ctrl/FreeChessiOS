@@ -31,7 +31,6 @@ jobs:
           cd sf/src
           make net || true
           ls -la *.nnue 2>/dev/null || echo "no nnue (ok)"
-          ls -la | head -40
 
       - name: Cross-compile Stockfish to libstockfish.a (iphoneos arm64)
         run: |
@@ -39,28 +38,34 @@ jobs:
           cd sf/src
           SDK=$(xcrun -sdk iphoneos --show-sdk-path)
           CXX=$(xcrun -sdk iphoneos -f clang++)
-          FLAGS="-arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 -std=c++17 -O2 -DNDEBUG -fno-exceptions -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -w"
-          rm -f *.o libstockfish.a
-          mapfile -t SRCS < <(find . -maxdepth 1 -name '*.cpp' ! -name 'main.cpp' | sort)
-          echo "Compiling ${#SRCS[@]} translation units…"
+          FLAGS="-arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 -std=c++17 -O2 -DNDEBUG -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -Innue -Isyzygy -w"
+          rm -f *.o nnue/*.o syzygy/*.o libstockfish.a 2>/dev/null || true
           FAIL=0
-          for f in "${SRCS[@]}"; do
+          # top-level + nnue + syzygy sources, skip main
+          find . -name '*.cpp' ! -name 'main.cpp' ! -path './universal/*' | sort > /tmp/sf_srcs.txt
+          echo "Sources:"
+          wc -l /tmp/sf_srcs.txt
+          while IFS= read -r f; do
             out="${f%.cpp}.o"
+            mkdir -p "$(dirname "$out")"
             echo "CC $f"
             if ! $CXX $FLAGS -c "$f" -o "$out"; then
               echo "FAIL $f"
               FAIL=1
             fi
-          done
+          done < /tmp/sf_srcs.txt
           if [ "$FAIL" -ne 0 ]; then
             echo "Some objects failed"
             exit 1
           fi
-          ar rcs libstockfish.a $(ls *.o)
+          find . -name '*.o' > /tmp/sf_objs.txt
+          ar rcs libstockfish.a $(cat /tmp/sf_objs.txt)
           ranlib libstockfish.a
           ls -lh libstockfish.a
           mkdir -p ../../FreeChessIOS/Engine
           cp -f libstockfish.a ../../FreeChessIOS/Engine/libstockfish.a
+          # ship the smaller net into the app bundle later via resources if needed
+          ls -lh *.nnue 2>/dev/null || true
           echo "libstockfish.a ready"
 
       - name: Ensure AppIcon + Logo assets
@@ -107,6 +112,7 @@ jobs:
       - name: Build unsigned
         run: |
           set -euo pipefail
+          set -o pipefail
           xcodebuild \
             -project FreeChessIOS.xcodeproj \
             -scheme FreeChessIOS \
@@ -118,7 +124,8 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             ONLY_ACTIVE_ARCH=NO \
             build 2>&1 | tee build.log
-          grep -E "error:|fatal error:|ld:" build.log | tail -40 || true
+          # fail the step if xcodebuild failed (pipefail)
+          grep -E "error:|fatal error:|ld:" build.log | tail -50 || true
 
       - name: Package IPA
         run: |
@@ -132,7 +139,10 @@ jobs:
           VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || echo "?")
           echo "VERSION=$VER"
           du -sh "$APP"
-          nm "$APP/$EXEC" 2>/dev/null | grep -i stockfish | head -5 || echo "nm stockfish symbols: none or stripped"
+          # copy small nnue into app if present
+          if [ -f sf/src/nn-37f18f62d772.nnue ]; then
+            cp -f sf/src/nn-37f18f62d772.nnue "$APP/" || true
+          fi
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
