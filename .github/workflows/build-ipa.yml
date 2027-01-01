@@ -13,13 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify ViewController v1.4
+      - name: Verify ViewController v1.5
         run: |
           set -euo pipefail
           wc -c FreeChessIOS/ViewController.swift
-          grep -n "FREECHESS 1.4\|extractFEN\|drawArrows\|EngineBridge\|orbPan\|runAnalyze\|Play best" FreeChessIOS/ViewController.swift | head -40
-          test -n "$(grep 'FREECHESS 1.4' FreeChessIOS/ViewController.swift)"
+          grep -n "FreeChess 1.5\|Chess Assistant\|extractFEN\|drawArrows\|EngineBridge\|orbPan\|runAnalyze\|orbShape\|Arrows" FreeChessIOS/ViewController.swift | head -40
+          test -n "$(grep -E 'FreeChess 1.5|Chess Assistant' FreeChessIOS/ViewController.swift)"
           test -n "$(grep 'EngineBridge' FreeChessIOS/ViewController.swift)"
+          test -n "$(grep 'orbShape' FreeChessIOS/ViewController.swift)"
 
       - name: Xcode version
         run: xcodebuild -version && xcodebuild -list -project FreeChessIOS.xcodeproj || true
@@ -99,8 +100,8 @@ jobs:
 
       - name: Patch versions
         run: |
-          sed -i '' 's/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.4/' FreeChessIOS.xcodeproj/project.pbxproj
-          sed -i '' 's/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = 4/' FreeChessIOS.xcodeproj/project.pbxproj
+          sed -i '' 's/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.5/' FreeChessIOS.xcodeproj/project.pbxproj
+          sed -i '' 's/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = 5/' FreeChessIOS.xcodeproj/project.pbxproj
           grep MARKETING_VERSION FreeChessIOS.xcodeproj/project.pbxproj | head -2
 
       - name: Build unsigned
@@ -154,32 +155,25 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Release v1.4
+      - name: Release v1.5
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.0-${{ github.run_number }}
-          name: FreeChess 1.4 unsigned IPA #${{ github.run_number }}
+          tag_name: v1.5.0-${{ github.run_number }}
+          name: FreeChess 1.5 unsigned IPA #${{ github.run_number }}
           body: |
-            FreeChess 1.4 — WebView + embedded Stockfish + real multipv arrows.
+            FreeChess 1.5 — full menu + free orb + Stockfish arrows.
 
             **UI**
-            - Orbe verde arrastrable (UIPanGesture)
-            - Logo rey/hex en orbe, menú y AppIcon
-            - Menú full-screen glass con botón X
+            - Orbe libre (sin snap a bordes), formas Circle/Squircle/Triangle
+            - Menu completo tipo Chess Assistant
 
-            **ASSISTANT**
-            - Enabled, ELO 800–3000, Maia, Auto Play, Delay 0.2–3s
-            - Arrows 1–3, Show Win %, Eval Bar, Move Analysis
-            - Analyze board → FEN del DOM → Stockfish multipv → flechas SVG reales
-            - Play best move → simula click en casillas
+            **ENGINE / DISPLAY / FEATURES / AUTO PLAY**
+            - SF18/MAIA, ELO, Arrows 1-3, Thickness, Opacity, Eval Bar
+            - Move Analysis, Eval Labels, Color by Eval
+            - Auto Play, Delay, Jitter, 2nd Move Chance
+            - Ban-Safe, Pause, Analyze, Play best, Open Chess.com, Copy FEN
 
-            **ENVIRONMENT**
-            - Hide Ads, Reload
-
-            **Motor**
-            - Stockfish 18 embebido (libstockfish.a arm64)
-            - Sin jailbreak — Sideloadly / Ksign / TrollStore
-
+            Sign with Sideloadly / Ksign / TrollStore.
             Commit: ${{ github.sha }}
           files: |
             FreeChess-unsigned.ipa
