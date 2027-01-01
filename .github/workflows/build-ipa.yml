@@ -1,42 +1,99 @@
-name: Build FreeChess WebView IPA (unsigned)
+name: Build FreeChess unsigned IPA
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'FreeChessIOS/**'
+      - 'FreeChessIOS.xcodeproj/**'
+      - '.github/workflows/build-ipa.yml'
 
 permissions:
   contents: write
 
 jobs:
-  ipa:
-    runs-on: macos-latest
+  build:
+    runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
-
-      - name: xcodebuild (unsigned archive attempt)
+      - name: Show Xcode
         run: |
-          set -e
-          xcodebuild -project FreeChessIOS.xcodeproj \
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+          xcodebuild -list -project FreeChessIOS.xcodeproj
+
+      - name: Build (unsigned, device)
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild \
+            -project FreeChessIOS.xcodeproj \
             -scheme FreeChessIOS \
             -configuration Release \
             -sdk iphoneos \
-            -archivePath $PWD/build/FreeChess.xcarchive \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \
-            archive || true
-          mkdir -p Payload
-          if [ -d build/FreeChess.xcarchive/Products/Applications ]; then
-            cp -R build/FreeChess.xcarchive/Products/Applications/*.app Payload/ || true
-            zip -r FreeChess-unsigned.ipa Payload
-          else
-            echo "Archive failed or scheme missing — check Xcode project on a Mac."
-            echo "placeholder" > FreeChess-unsigned.ipa
-          fi
+            ONLY_ACTIVE_ARCH=NO \
+            build
 
-      - uses: actions/upload-artifact@v4
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/DerivedData/Build/Products -name 'FreeChessIOS.app' -type d | head -1)
+          if [ -z "$APP" ]; then
+            echo "ERROR: FreeChessIOS.app not found"
+            find build/DerivedData -type d -name '*.app' || true
+            exit 1
+          fi
+          echo "Found app: $APP"
+          ls -la "$APP"
+          test -f "$APP/Info.plist"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          echo "Executable: $EXEC"
+          test -f "$APP/$EXEC"
+
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -r FreeChess-unsigned.ipa Payload
+          ls -lh FreeChess-unsigned.ipa
+          unzip -t FreeChess-unsigned.ipa
+          unzip -l FreeChess-unsigned.ipa | head -40
+
+          shasum -a 256 FreeChess-unsigned.ipa | tee FreeChess-unsigned.ipa.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: freechess-webview-ipa
-          path: FreeChess-unsigned.ipa
+          name: FreeChess-unsigned-ipa
+          path: |
+            FreeChess-unsigned.ipa
+            FreeChess-unsigned.ipa.sha256
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: FreeChess unsigned IPA (build ${{ github.run_number }})
+          body: |
+            Unsigned IPA for Sideloadly / TrollStore / Ksign.
+
+            - Scheme: FreeChessIOS
+            - Config: Release / iphoneos
+            - CODE_SIGNING_ALLOWED=NO
+            - Commit: ${{ github.sha }}
+
+            Sign before install. Compile success is not full feature verification on device.
+          files: |
+            FreeChess-unsigned.ipa
+            FreeChess-unsigned.ipa.sha256
+          draft: false
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
