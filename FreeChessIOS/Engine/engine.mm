@@ -200,9 +200,8 @@ void engineThread() {
     Bitboards::init();
     Position::init();
 
-    // SF18: UCIEngine(CommandLine)
-    CommandLine cli(1, argv);
-    static UCIEngine uci(cli);
+    // SF18: UCIEngine(int argc, char** argv)
+    static UCIEngine uci(1, argv);
 
     gEngineReady.store(true);
 
