@@ -1,57 +1,26 @@
 # FreeChessiOS
 
-iOS WebView wrapper around https://www.chess.com with a **mod menu styled after** [epic0001/chess-assistant](https://github.com/epic0001/chess-assistant).
+Standalone iOS app: WKWebView loads chess.com with a floating mod menu.
 
-> This is **not** a native injection into the official Chess.com app.  
-> It is a standalone app that loads the website and shows a floating assistant-style panel.  
-> Real board arrows, Stockfish/Maia and Auto Play that move pieces require the Theos tweak approach used by chess-assistant.
+## Menu
 
-## Menu features (UI parity)
+- Custom logo button (Chess.com-inspired mark, no emoji)
+- Dark executor-style panel
+- **Assistant Modifications** — Enabled, ELO, Maia, Auto Play, delay, arrows, Win %, Eval Bar, Move Analysis (settings only in WebView)
+- **Environment** — Hide Ads as on/off switch (ad selectors only)
 
-- Floating ♟ button (long-press = pause/resume)
-- Enabled toggle
-- ELO slider 400–3500
-- Maia (human-like) toggle
-- Auto Play toggle + delay 0–5s
-- Arrow count 1–3
-- Show Win % / Eval Bar / Move Analysis toggles
-- ⚡ Safe Preset (ELO 1000, Maia on, AutoPlay off)
-- Copy FEN (best-effort JS)
-- Reload / Console hook / Hide ads
+## Limits
 
-## Important limits
+This is **not** the native [chess-assistant](https://github.com/epic0001/chess-assistant) tweak.
 
-| Feature              | This WebView app      | Real chess-assistant tweak      |
-|----------------------|------------------------|---------------------------------|
-| Opens Chess.com      | Website in WKWebView   | Injects into native app         |
-| Board arrows         | Not drawn on board     | Yes (native overlay)            |
-| Auto Play moves      | Cannot move pieces     | Yes                             |
-| Stockfish / Maia     | UI only                | Embedded engines                |
-| Ban risk             | Lower (website only)   | High (breaks fair-play policy)  |
+| Feature | This app | Native tweak |
+|---------|----------|--------------|
+| Host | WebView of chess.com site | Injects into Chess.com app |
+| Stockfish / Maia on board | No | Yes |
+| Arrows on board | No | Yes |
+| Auto Play moves pieces | No | Yes |
+| Hide Ads | Yes (JS switch) | N/A |
 
 ## Build
 
-1. Open `FreeChessIOS.xcodeproj` in Xcode
-2. Set your Team / Bundle ID
-3. Run or Archive → export IPA
-4. Sign with Sideloadly / Ksign / TrollStore
-
-## Files
-
-```
-FreeChessIOS/
-├── FreeChessIOS/
-│   ├── AppDelegate.swift
-│   ├── ViewController.swift   ← menu + WebView
-│   └── Info.plist
-├── FreeChessIOS.xcodeproj/
-│   └── project.pbxproj
-└── README.md
-```
-
-## Status
-
-- Source complete
-- Menu UI aligned with chess-assistant controls
-- No prebuilt IPA (build on Mac)
-- Not verified against live chess.com DOM
+Open `FreeChessIOS.xcodeproj` in Xcode, set Team, Run or Archive, sign with Sideloadly / Ksign / TrollStore.
