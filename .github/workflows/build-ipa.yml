@@ -13,10 +13,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Xcode version
+      - name: Assemble ViewController from parts
         run: |
-          xcodebuild -version
-          xcodebuild -list -project FreeChessIOS.xcodeproj
+          set -euo pipefail
+          cat ci/vc.part0.b64 ci/vc.part1.b64 ci/vc.part2.b64 ci/vc.part3.b64 ci/vc.part4.b64 ci/vc.part5.b64 | base64 -d > FreeChessIOS/ViewController.swift
+          wc -c FreeChessIOS/ViewController.swift
+          head -5 FreeChessIOS/ViewController.swift
+          grep -n "orbButton\|glassContainer\|embeddedLogoBase64\|Jugar por ti" FreeChessIOS/ViewController.swift | head
+
+      - name: Xcode version
+        run: xcodebuild -version && xcodebuild -list -project FreeChessIOS.xcodeproj
 
       - name: Build unsigned
         run: |
@@ -37,24 +43,17 @@ jobs:
         run: |
           set -euo pipefail
           APP=$(find build/DD/Build/Products -name 'FreeChessIOS.app' -type d | head -1)
-          echo "APP=$APP"
           test -n "$APP"
-          test -f "$APP/Info.plist"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
-          echo "EXEC=$EXEC"
           test -f "$APP/$EXEC"
-          ls -la "$APP"
-          file "$APP/$EXEC"
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
           zip -yr FreeChess-unsigned.ipa Payload
           ls -lh FreeChess-unsigned.ipa
           unzip -t FreeChess-unsigned.ipa
-          unzip -l FreeChess-unsigned.ipa
           SIZE=$(stat -f%z FreeChess-unsigned.ipa)
-          echo "size=$SIZE"
-          # Real minimal WebView app can be ~35-50KB unsigned
+          echo size=$SIZE
           test "$SIZE" -gt 20000
           shasum -a 256 FreeChess-unsigned.ipa | tee FreeChess-unsigned.ipa.sha256
 
@@ -66,18 +65,25 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Release
+      - name: Release v1.1.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ipa-build-${{ github.run_number }}
-          name: FreeChess unsigned IPA #${{ github.run_number }}
+          tag_name: v1.1.0
+          name: FreeChess v1.1.0 — glass menu, orb, logo
           body: |
-            Unsigned IPA (CODE_SIGNING_ALLOWED=NO).
-            Sign with Sideloadly / Ksign / TrollStore.
-            Commit: ${{ github.sha }}
+            Unsigned IPA for Sideloadly / Ksign / TrollStore.
+
+            Changes:
+            - Full-screen glass menu with X close
+            - Draggable orb (snaps to edges)
+            - FreeChess logo on orb (embedded)
+            - Assistant: arrows, analyze, play move, hide ads
+
+            CODE_SIGNING_ALLOWED=NO — sign before install.
           files: |
             FreeChess-unsigned.ipa
             FreeChess-unsigned.ipa.sha256
-          prerelease: true
+          prerelease: false
+          make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
