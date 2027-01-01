@@ -1,0 +1,9 @@
+Package: com.freechess.assistant
+Name: FreeChess Assistant
+Depends: mobilesubstrate
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: FreeChess native tweak skeleton with bundled Stockfish 18 (engine bridge from chess-assistant / Stockfish GPL).
+Maintainer: FreeChess
+Author: FreeChess
+Section: Tweaks
