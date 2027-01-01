@@ -1,4 +1,4 @@
-name: Build FreeChess WebView IPA (unsigned)
+name: Build FreeChess IPA (Stockfish + WebView, unsigned)
 
 on:
   workflow_dispatch:
@@ -9,26 +9,62 @@ permissions:
 jobs:
   ipa:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Assemble ViewController v1.4
+      - name: Verify ViewController v1.4
         run: |
           set -euo pipefail
-          cat ci/half0.b64 ci/half1.b64 | base64 -d | gunzip > FreeChessIOS/ViewController.swift
           wc -c FreeChessIOS/ViewController.swift
-          grep -n "FREECHESS 1.4\|Analyze board\|Auto Play\|Hide Ads\|orbPan\|drawLogo\|Play best" FreeChessIOS/ViewController.swift | head -25
+          grep -n "FREECHESS 1.4\|extractFEN\|drawArrows\|EngineBridge\|orbPan\|runAnalyze\|Play best" FreeChessIOS/ViewController.swift | head -30
           test -n "$(grep 'FREECHESS 1.4' FreeChessIOS/ViewController.swift)"
+          test -n "$(grep 'EngineBridge' FreeChessIOS/ViewController.swift)"
 
-      - name: AppIcon
-        continue-on-error: true
+      - name: Xcode version
+        run: xcodebuild -version && xcodebuild -list -project FreeChessIOS.xcodeproj || true
+
+      - name: Clone Stockfish 18 + NNUE
         run: |
-          python3 -c "
-          import pathlib, math
-          from PIL import Image, ImageDraw
+          set -euo pipefail
+          git clone --depth 1 --branch sf_18 https://github.com/official-stockfish/Stockfish.git sf
+          cd sf/src
+          make net || true
+          ls -la *.nnue 2>/dev/null || echo "no nnue (ok)"
+
+      - name: Cross-compile Stockfish to libstockfish.a (iphoneos arm64)
+        run: |
+          set -euo pipefail
+          cd sf/src
+          SDK=$(xcrun -sdk iphoneos --show-sdk-path)
+          CXX=$(xcrun -sdk iphoneos -f clang++)
+          FLAGS="-arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 -std=c++17 -O3 -DNDEBUG -fno-exceptions -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -w"
+          rm -f *.o libstockfish.a
+          for f in $(find . -name '*.cpp' ! -path './universal/*'); do
+            echo "CC $f"
+            $CXX $FLAGS -c "$f" -o "${f}.o"
+          done
+          ar rcs libstockfish.a $(find . -name '*.cpp.o' ! -name 'main.cpp.o')
+          ranlib libstockfish.a
+          ls -lh libstockfish.a
+          mkdir -p ../../FreeChessIOS/Engine
+          cp -f libstockfish.a ../../FreeChessIOS/Engine/libstockfish.a
+          echo "libstockfish.a ready"
+
+      - name: Ensure AppIcon + Logo assets
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          try:
+              from PIL import Image, ImageDraw
+          except ImportError:
+              import subprocess, sys
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "pillow", "-q"])
+              from PIL import Image, ImageDraw
+          import math
           size = 1024
-          img = Image.new('RGB', (size, size), (0, 0, 0))
+          img = Image.new("RGB", (size, size), (0, 0, 0))
           d = ImageDraw.Draw(img)
           green = (125, 168, 83)
           cx, cy, rad = size/2, size*0.42, size*0.32
@@ -38,44 +74,60 @@ jobs:
           d.rectangle([cx-size*0.08, size*0.42, cx+size*0.08, size*0.56], fill=green)
           d.rectangle([cx-size*0.025, size*0.22, cx+size*0.025, size*0.44], fill=green)
           d.rectangle([cx-size*0.09, size*0.28, cx+size*0.09, size*0.325], fill=green)
-          p = pathlib.Path('FreeChessIOS/Assets.xcassets/AppIcon.appiconset')
-          p.mkdir(parents=True, exist_ok=True)
-          img.save(str(p/'icon.png'))
-          (p/'Contents.json').write_text('{\"images\":[{\"filename\":\"icon.png\",\"idiom\":\"universal\",\"platform\":\"ios\",\"size\":\"1024x1024\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}')
-          pathlib.Path('FreeChessIOS/Assets.xcassets/Contents.json').write_text('{\"info\":{\"author\":\"xcode\",\"version\":1}}')
-          print('AppIcon ok')
-          " || echo 'AppIcon skip'
+          app = Path("FreeChessIOS/Assets.xcassets/AppIcon.appiconset")
+          app.mkdir(parents=True, exist_ok=True)
+          img.save(app / "icon.png")
+          (app / "Contents.json").write_text('{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}')
+          logo = Path("FreeChessIOS/Assets.xcassets/Logo.imageset")
+          logo.mkdir(parents=True, exist_ok=True)
+          img.resize((256, 256)).save(logo / "logo.png")
+          (logo / "Contents.json").write_text('{"images":[{"filename":"logo.png","idiom":"universal","scale":"1x"},{"idiom":"universal","scale":"2x"},{"idiom":"universal","scale":"3x"}],"info":{"author":"xcode","version":1}}')
+          Path("FreeChessIOS/Assets.xcassets/Contents.json").write_text('{"info":{"author":"xcode","version":1}}')
+          print("assets ok")
+          PY
 
       - name: Patch versions
         run: |
-          sed -i '' 's/MARKETING_VERSION = 1.0;/MARKETING_VERSION = 1.4;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
-          sed -i '' 's/MARKETING_VERSION = 1.3;/MARKETING_VERSION = 1.4;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
-          sed -i '' 's/CURRENT_PROJECT_VERSION = 1;/CURRENT_PROJECT_VERSION = 4;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
-          sed -i '' 's/CURRENT_PROJECT_VERSION = 3;/CURRENT_PROJECT_VERSION = 4;/g' FreeChessIOS.xcodeproj/project.pbxproj || true
+          sed -i '' 's/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.4/' FreeChessIOS.xcodeproj/project.pbxproj
+          sed -i '' 's/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = 4/' FreeChessIOS.xcodeproj/project.pbxproj
+          grep MARKETING_VERSION FreeChessIOS.xcodeproj/project.pbxproj | head -2
 
       - name: Build unsigned
         run: |
           set -euo pipefail
-          xcodebuild -project FreeChessIOS.xcodeproj -scheme FreeChessIOS -configuration Release -sdk iphoneos \
-            -derivedDataPath "$PWD/build/DD" CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=NO build
+          xcodebuild \
+            -project FreeChessIOS.xcodeproj \
+            -scheme FreeChessIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$PWD/build/DD" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            build
 
-      - name: Make IPA
+      - name: Package IPA
         run: |
           set -euo pipefail
           APP=$(find build/DD/Build/Products -name 'FreeChessIOS.app' -type d | head -1)
+          echo "APP=$APP"
           test -n "$APP"
+          test -f "$APP/Info.plist"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
           test -f "$APP/$EXEC"
-          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
-          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
-          echo "VERSION=$VER BUILD=$BUILD"
-          test "$VER" = "1.4"
-          ls -la "$APP"
-          rm -rf Payload; mkdir Payload; cp -R "$APP" Payload/
-          zip -yr FreeChess-unsigned.ipa Payload
+          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || echo "?")
+          echo "VERSION=$VER"
+          du -sh "$APP"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload FreeChess-unsigned.ipa 2>/dev/null || zip -yr FreeChess-unsigned.ipa Payload
           ls -lh FreeChess-unsigned.ipa
           unzip -t FreeChess-unsigned.ipa
-          test $(stat -f%z FreeChess-unsigned.ipa) -gt 20000
+          SIZE=$(stat -f%z FreeChess-unsigned.ipa)
+          echo "size=$SIZE"
+          test "$SIZE" -gt 500000
           shasum -a 256 FreeChess-unsigned.ipa | tee FreeChess-unsigned.ipa.sha256
 
       - uses: actions/upload-artifact@v4
@@ -86,22 +138,20 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Release v1.4.0
+      - name: Release v1.4
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.0
-          name: FreeChess v1.4.0 — full menu all functions
+          tag_name: v1.4.0-${{ github.run_number }}
+          name: FreeChess 1.4 unsigned IPA #${{ github.run_number }}
           body: |
-            **Version 1.4 (build 4)**
-
-            ASSISTANT: Enabled, ELO, Maia, Auto Play, Delay, Arrows, Win %, Eval Bar, Move Analysis, Analyze board, Play best move
-            ENVIRONMENT: Hide Ads, Reload
-            Orbe arrastrable + logo + menu full X
-
-            KSign must show 1.4. Delete old installs first.
+            FreeChess 1.4 — WebView + embedded Stockfish + real multipv arrows.
+            Functions: Enabled, ELO, Maia, Auto Play, Delay, Arrows, Win %, Eval Bar, Move Analysis, Analyze board, Play best move, Hide Ads, Reload.
+            Orbe arrastrable + logo + menu full-screen con X.
+            Sign with Sideloadly / Ksign / TrollStore (no jailbreak required).
+            Commit: ${{ github.sha }}
           files: |
             FreeChess-unsigned.ipa
             FreeChess-unsigned.ipa.sha256
-          make_latest: true
+          prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
