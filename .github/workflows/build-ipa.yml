@@ -41,7 +41,6 @@ jobs:
           FLAGS="-arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 -std=c++17 -O2 -DNDEBUG -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -Innue -Isyzygy -w"
           rm -f *.o nnue/*.o syzygy/*.o libstockfish.a 2>/dev/null || true
           FAIL=0
-          # top-level + nnue + syzygy sources, skip main
           find . -name '*.cpp' ! -name 'main.cpp' ! -path './universal/*' | sort > /tmp/sf_srcs.txt
           echo "Sources:"
           wc -l /tmp/sf_srcs.txt
@@ -64,21 +63,16 @@ jobs:
           ls -lh libstockfish.a
           mkdir -p ../../FreeChessIOS/Engine
           cp -f libstockfish.a ../../FreeChessIOS/Engine/libstockfish.a
-          # ship the smaller net into the app bundle later via resources if needed
-          ls -lh *.nnue 2>/dev/null || true
           echo "libstockfish.a ready"
 
       - name: Ensure AppIcon + Logo assets
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          python3 -m venv /tmp/fcvenv
+          /tmp/fcvenv/bin/pip install --quiet pillow
+          /tmp/fcvenv/bin/python - <<'PY'
           from pathlib import Path
-          try:
-              from PIL import Image, ImageDraw
-          except ImportError:
-              import subprocess, sys
-              subprocess.check_call([sys.executable, "-m", "pip", "install", "pillow", "-q"])
-              from PIL import Image, ImageDraw
+          from PIL import Image, ImageDraw
           import math
           size = 1024
           img = Image.new("RGB", (size, size), (0, 0, 0))
@@ -124,8 +118,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             ONLY_ACTIVE_ARCH=NO \
             build 2>&1 | tee build.log
-          # fail the step if xcodebuild failed (pipefail)
-          grep -E "error:|fatal error:|ld:" build.log | tail -50 || true
+          grep -E "error:|fatal error:|ld:" build.log | tail -60 || true
 
       - name: Package IPA
         run: |
@@ -139,7 +132,6 @@ jobs:
           VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || echo "?")
           echo "VERSION=$VER"
           du -sh "$APP"
-          # copy small nnue into app if present
           if [ -f sf/src/nn-37f18f62d772.nnue ]; then
             cp -f sf/src/nn-37f18f62d772.nnue "$APP/" || true
           fi
