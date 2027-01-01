@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           wc -c FreeChessIOS/ViewController.swift
-          grep -n "FREECHESS 1.4\|extractFEN\|drawArrows\|EngineBridge\|orbPan\|runAnalyze\|Play best" FreeChessIOS/ViewController.swift | head -30
+          grep -n "FREECHESS 1.4\|extractFEN\|drawArrows\|EngineBridge\|orbPan\|runAnalyze\|Play best" FreeChessIOS/ViewController.swift | head -40
           test -n "$(grep 'FREECHESS 1.4' FreeChessIOS/ViewController.swift)"
           test -n "$(grep 'EngineBridge' FreeChessIOS/ViewController.swift)"
 
@@ -31,6 +31,7 @@ jobs:
           cd sf/src
           make net || true
           ls -la *.nnue 2>/dev/null || echo "no nnue (ok)"
+          ls -la | head -40
 
       - name: Cross-compile Stockfish to libstockfish.a (iphoneos arm64)
         run: |
@@ -38,13 +39,24 @@ jobs:
           cd sf/src
           SDK=$(xcrun -sdk iphoneos --show-sdk-path)
           CXX=$(xcrun -sdk iphoneos -f clang++)
-          FLAGS="-arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 -std=c++17 -O3 -DNDEBUG -fno-exceptions -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -w"
+          FLAGS="-arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 -std=c++17 -O2 -DNDEBUG -fno-exceptions -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -w"
           rm -f *.o libstockfish.a
-          for f in $(find . -name '*.cpp' ! -path './universal/*'); do
+          mapfile -t SRCS < <(find . -maxdepth 1 -name '*.cpp' ! -name 'main.cpp' | sort)
+          echo "Compiling ${#SRCS[@]} translation units…"
+          FAIL=0
+          for f in "${SRCS[@]}"; do
+            out="${f%.cpp}.o"
             echo "CC $f"
-            $CXX $FLAGS -c "$f" -o "${f}.o"
+            if ! $CXX $FLAGS -c "$f" -o "$out"; then
+              echo "FAIL $f"
+              FAIL=1
+            fi
           done
-          ar rcs libstockfish.a $(find . -name '*.cpp.o' ! -name 'main.cpp.o')
+          if [ "$FAIL" -ne 0 ]; then
+            echo "Some objects failed"
+            exit 1
+          fi
+          ar rcs libstockfish.a $(ls *.o)
           ranlib libstockfish.a
           ls -lh libstockfish.a
           mkdir -p ../../FreeChessIOS/Engine
@@ -105,7 +117,8 @@ jobs:
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \
             ONLY_ACTIVE_ARCH=NO \
-            build
+            build 2>&1 | tee build.log
+          grep -E "error:|fatal error:|ld:" build.log | tail -40 || true
 
       - name: Package IPA
         run: |
@@ -119,6 +132,7 @@ jobs:
           VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || echo "?")
           echo "VERSION=$VER"
           du -sh "$APP"
+          nm "$APP/$EXEC" 2>/dev/null | grep -i stockfish | head -5 || echo "nm stockfish symbols: none or stripped"
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
@@ -145,9 +159,25 @@ jobs:
           name: FreeChess 1.4 unsigned IPA #${{ github.run_number }}
           body: |
             FreeChess 1.4 — WebView + embedded Stockfish + real multipv arrows.
-            Functions: Enabled, ELO, Maia, Auto Play, Delay, Arrows, Win %, Eval Bar, Move Analysis, Analyze board, Play best move, Hide Ads, Reload.
-            Orbe arrastrable + logo + menu full-screen con X.
-            Sign with Sideloadly / Ksign / TrollStore (no jailbreak required).
+
+            **UI**
+            - Orbe verde arrastrable (UIPanGesture)
+            - Logo rey/hex en orbe, menú y AppIcon
+            - Menú full-screen glass con botón X
+
+            **ASSISTANT**
+            - Enabled, ELO 800–3000, Maia, Auto Play, Delay 0.2–3s
+            - Arrows 1–3, Show Win %, Eval Bar, Move Analysis
+            - Analyze board → FEN del DOM → Stockfish multipv → flechas SVG reales
+            - Play best move → simula click en casillas
+
+            **ENVIRONMENT**
+            - Hide Ads, Reload
+
+            **Motor**
+            - Stockfish 18 embebido (libstockfish.a arm64)
+            - Sin jailbreak — Sideloadly / Ksign / TrollStore
+
             Commit: ${{ github.sha }}
           files: |
             FreeChess-unsigned.ipa
