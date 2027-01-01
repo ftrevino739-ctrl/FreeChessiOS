@@ -1,4 +1,4 @@
-name: Build FreeChess unsigned IPA
+name: Build FreeChess WebView IPA (unsigned)
 
 on:
   workflow_dispatch:
@@ -7,70 +7,53 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    runs-on: macos-14
-    timeout-minutes: 45
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Show Xcode
+      - name: Xcode version
         run: |
-          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
           xcodebuild -version
-          xcodebuild -list -project FreeChessIOS.xcodeproj || true
+          xcodebuild -list -project FreeChessIOS.xcodeproj
 
-      - name: Build unsigned device binary
+      - name: Build unsigned
         run: |
           set -euo pipefail
-          mkdir -p build
           xcodebuild \
             -project FreeChessIOS.xcodeproj \
             -scheme FreeChessIOS \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build/DerivedData \
+            -derivedDataPath "$PWD/build/DD" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGNING_REQUIRED=NO \
             ONLY_ACTIVE_ARCH=NO \
             build
 
-      - name: Package IPA and verify
+      - name: Make IPA
         run: |
           set -euo pipefail
-          APP=$(find build/DerivedData/Build/Products -name 'FreeChessIOS.app' -type d | head -1)
-          if [ -z "$APP" ]; then
-            echo "ERROR: FreeChessIOS.app not found"
-            find build/DerivedData -type d -name '*.app' || true
-            exit 1
-          fi
-          echo "Found app: $APP"
-          ls -la "$APP"
+          APP=$(find build/DD/Build/Products -name 'FreeChessIOS.app' -type d | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
           test -f "$APP/Info.plist"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
-          echo "Executable: $EXEC"
           test -f "$APP/$EXEC"
-
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
           zip -yr FreeChess-unsigned.ipa Payload
           ls -lh FreeChess-unsigned.ipa
           unzip -t FreeChess-unsigned.ipa
-          unzip -l FreeChess-unsigned.ipa | head -50
+          SIZE=$(stat -f%z FreeChess-unsigned.ipa)
+          echo "size=$SIZE"
+          test "$SIZE" -gt 80000
           shasum -a 256 FreeChess-unsigned.ipa | tee FreeChess-unsigned.ipa.sha256
 
-          # Reject tiny placeholder-sized zips
-          SIZE=$(stat -f%z FreeChess-unsigned.ipa)
-          echo "IPA size bytes: $SIZE"
-          if [ "$SIZE" -lt 50000 ]; then
-            echo "ERROR: IPA too small ($SIZE) — not a real app package"
-            exit 1
-          fi
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: FreeChess-unsigned-ipa
           path: |
@@ -78,16 +61,15 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Publish Release
+      - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: FreeChess unsigned IPA (build ${{ github.run_number }})
+          tag_name: ipa-build-${{ github.run_number }}
+          name: FreeChess unsigned IPA #${{ github.run_number }}
           body: |
-            Unsigned IPA for Sideloadly / TrollStore / Ksign.
-            Scheme FreeChessIOS · Release · iphoneos · CODE_SIGNING_ALLOWED=NO
+            Unsigned IPA (CODE_SIGNING_ALLOWED=NO).
+            Sign with Sideloadly / Ksign / TrollStore.
             Commit: ${{ github.sha }}
-            Sign before install.
           files: |
             FreeChess-unsigned.ipa
             FreeChess-unsigned.ipa.sha256
