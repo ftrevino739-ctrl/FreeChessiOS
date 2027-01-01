@@ -16,9 +16,9 @@ jobs:
       - name: Assemble ViewController v1.4
         run: |
           set -euo pipefail
-          cat ci/z0.b64 ci/z1.b64 ci/z2.b64 ci/z3.b64 | base64 -d | gunzip > FreeChessIOS/ViewController.swift
+          base64 -d ci/vc.gz.b64 | gunzip > FreeChessIOS/ViewController.swift
           wc -c FreeChessIOS/ViewController.swift
-          grep -n "FREECHESS 1.4\|Analyze board\|Auto Play\|Hide Ads\|orbPan\|drawLogo" FreeChessIOS/ViewController.swift | head -20
+          grep -n "FREECHESS 1.4\|Analyze board\|Auto Play\|Hide Ads\|orbPan\|drawLogo\|Play best" FreeChessIOS/ViewController.swift | head -25
           test -n "$(grep 'FREECHESS 1.4' FreeChessIOS/ViewController.swift)"
 
       - name: AppIcon
@@ -94,7 +94,7 @@ jobs:
           body: |
             **Version 1.4 (build 4)**
 
-            ASSISTANT: Enabled, ELO, Maia, Auto Play, Delay, Arrows, Win %, Eval Bar, Move Analysis, Analyze board, Play best move
+            ASSISTANT MODIFICATIONS: Enabled, ELO, Maia, Auto Play, Delay, Arrows, Win %, Eval Bar, Move Analysis, Analyze board, Play best move
             ENVIRONMENT: Hide Ads, Reload
             Orbe arrastrable + logo + menu full X
 
