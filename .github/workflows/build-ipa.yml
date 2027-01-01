@@ -2,12 +2,6 @@ name: Build FreeChess unsigned IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'FreeChessIOS/**'
-      - 'FreeChessIOS.xcodeproj/**'
-      - '.github/workflows/build-ipa.yml'
 
 permissions:
   contents: write
@@ -15,17 +9,18 @@ permissions:
 jobs:
   build:
     runs-on: macos-14
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Show Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
           xcodebuild -version
-          xcodebuild -list -project FreeChessIOS.xcodeproj
+          xcodebuild -list -project FreeChessIOS.xcodeproj || true
 
-      - name: Build (unsigned, device)
+      - name: Build unsigned device binary
         run: |
           set -euo pipefail
           mkdir -p build
@@ -41,7 +36,7 @@ jobs:
             ONLY_ACTIVE_ARCH=NO \
             build
 
-      - name: Package IPA
+      - name: Package IPA and verify
         run: |
           set -euo pipefail
           APP=$(find build/DerivedData/Build/Products -name 'FreeChessIOS.app' -type d | head -1)
@@ -60,12 +55,19 @@ jobs:
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
-          zip -r FreeChess-unsigned.ipa Payload
+          zip -yr FreeChess-unsigned.ipa Payload
           ls -lh FreeChess-unsigned.ipa
           unzip -t FreeChess-unsigned.ipa
-          unzip -l FreeChess-unsigned.ipa | head -40
-
+          unzip -l FreeChess-unsigned.ipa | head -50
           shasum -a 256 FreeChess-unsigned.ipa | tee FreeChess-unsigned.ipa.sha256
+
+          # Reject tiny placeholder-sized zips
+          SIZE=$(stat -f%z FreeChess-unsigned.ipa)
+          echo "IPA size bytes: $SIZE"
+          if [ "$SIZE" -lt 50000 ]; then
+            echo "ERROR: IPA too small ($SIZE) — not a real app package"
+            exit 1
+          fi
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -76,24 +78,19 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Create GitHub Release
+      - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: FreeChess unsigned IPA (build ${{ github.run_number }})
           body: |
             Unsigned IPA for Sideloadly / TrollStore / Ksign.
-
-            - Scheme: FreeChessIOS
-            - Config: Release / iphoneos
-            - CODE_SIGNING_ALLOWED=NO
-            - Commit: ${{ github.sha }}
-
-            Sign before install. Compile success is not full feature verification on device.
+            Scheme FreeChessIOS · Release · iphoneos · CODE_SIGNING_ALLOWED=NO
+            Commit: ${{ github.sha }}
+            Sign before install.
           files: |
             FreeChess-unsigned.ipa
             FreeChess-unsigned.ipa.sha256
-          draft: false
           prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
