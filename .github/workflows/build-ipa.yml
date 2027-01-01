@@ -13,12 +13,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Assemble compact ViewController
+      - name: Assemble fixed ViewController
         run: |
           set -euo pipefail
-          cat ci/cp0.b64 ci/cp1.b64 ci/cp2.b64 | base64 -d > FreeChessIOS/ViewController.swift
+          cat ci/m0.b64 ci/m1.b64 ci/m2.b64 ci/m3.b64 | base64 -d > FreeChessIOS/ViewController.swift
           wc -c FreeChessIOS/ViewController.swift
-          grep -n "orb\|glass\|openMenu\|Jugar por ti\|FREECHESS" FreeChessIOS/ViewController.swift | head
+          grep -n "orb\|openMenu\|FREECHESS\|orbPan" FreeChessIOS/ViewController.swift | head
+
+      - name: Add AppIcon
+        run: |
+          set -euo pipefail
+          mkdir -p FreeChessIOS/Assets.xcassets/AppIcon.appiconset
+          # Generate simple green icon with sips/python if no asset
+          python3 << 'PY'
+          try:
+            from PIL import Image, ImageDraw, ImageFont
+            img = Image.new('RGB', (1024, 1024), (20, 20, 20))
+            d = ImageDraw.Draw(img)
+            d.ellipse([80, 80, 944, 944], fill=(125, 168, 83))
+            d.ellipse([200, 200, 824, 824], fill=(20, 20, 20))
+            d.ellipse([320, 320, 704, 704], fill=(125, 168, 83))
+            img.save('FreeChessIOS/Assets.xcassets/AppIcon.appiconset/icon.png')
+            print('PIL icon ok')
+          except Exception as e:
+            print('PIL fail', e)
+            # fallback: copy any png or skip
+            import pathlib
+            pathlib.Path('FreeChessIOS/Assets.xcassets/AppIcon.appiconset/icon.png').write_bytes(b'')
+          PY
+          if [ ! -s FreeChessIOS/Assets.xcassets/AppIcon.appiconset/icon.png ]; then
+            # solid color via pure python PPM convert not needed - skip icon
+            echo 'no icon file, build without'
+          fi
+          cat > FreeChessIOS/Assets.xcassets/AppIcon.appiconset/Contents.json << 'EOF'
+          {"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+          EOF
+          cat > FreeChessIOS/Assets.xcassets/Contents.json << 'EOF'
+          {"info":{"author":"xcode","version":1}}
+          EOF
+          # patch pbxproj if Assets not listed
+          if ! grep -q 'Assets.xcassets in Resources' FreeChessIOS.xcodeproj/project.pbxproj 2>/dev/null; then
+            echo 'Assets not in pbx - ASSETCATALOG may still pick up if folder present'
+          fi
 
       - name: Build unsigned
         run: |
@@ -33,6 +69,7 @@ jobs:
           test -n "$APP"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
           test -f "$APP/$EXEC"
+          ls -la "$APP"
           rm -rf Payload; mkdir Payload; cp -R "$APP" Payload/
           zip -yr FreeChess-unsigned.ipa Payload
           ls -lh FreeChess-unsigned.ipa
@@ -48,17 +85,14 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Release v1.1.0
+      - name: Release v1.2.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: FreeChess v1.1.0 — glass menu, orb, logo
+          tag_name: v1.2.0
+          name: FreeChess v1.2.0 — fixed orb, full menu, icon
           body: |
-            Unsigned IPA. Sign with Sideloadly / Ksign / TrollStore.
-            - Full-screen glass menu + X
-            - Draggable orb
-            - Logo on orb
-            - Arrows, analyze, play move, hide ads
+            FIX: orbe verde arrastrable, menu pantalla completa con X, icono.
+            Unsigned — firmar con Sideloadly / Ksign / TrollStore.
           files: |
             FreeChess-unsigned.ipa
             FreeChess-unsigned.ipa.sha256
