@@ -1,6 +1,6 @@
 import Foundation
 
-/// Swift facade over FCEngine (ObjC++ -> Stockfish).
+/// Swift façade over FCEngine (ObjC++ → Stockfish).
 enum EngineBridge {
     static func start() {
         FCEngine.start()
