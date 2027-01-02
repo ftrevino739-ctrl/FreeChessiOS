@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL "https://raw.githubusercontent.com/ftrevino739-ctrl/FreeChessiOS/a43b936b2e2fdda3e182bf678155a0984e4aab0e/FreeChessIOS/ViewController.swift" -o FreeChessIOS/ViewController.swift
-          python3 -c "
+          python3 <<'PY'
           from pathlib import Path
           p = Path('FreeChessIOS/ViewController.swift')
           s = p.read_text()
@@ -33,17 +33,17 @@ jobs:
           s = s.replace('panel.layer.cornerRadius = 20', 'panel.layer.cornerRadius = 0')
           s = s.replace('z-index:9999;', 'z-index:2147483646;')
           s = s.replace('position:absolute;', 'position:fixed;')
-          s = s.replace(\"line.setAttribute('stroke-opacity',op);\", \"line.setAttribute('stroke-opacity',Math.max(0.55,op));\")
-          s = s.replace('guard assistantOn else { setStatus(\"Paused\"); return }\n        extractFEN', 'guard assistantOn else { setStatus(\"Paused\"); return }\n        guard !engineBusy else { return }\n        extractFEN')
+          s = s.replace("line.setAttribute('stroke-opacity',op);", "line.setAttribute('stroke-opacity',Math.max(0.55,op));")
+          s = s.replace('guard assistantOn else { setStatus("Paused"); return }\n        extractFEN', 'guard assistantOn else { setStatus("Paused"); return }\n        guard !engineBusy else { return }\n        extractFEN')
           s = s.replace('if self.lastAutoFEN == fen { return }\n            EngineBridge.go', 'if self.lastAutoFEN == fen { return }\n            self.engineBusy = true\n            EngineBridge.go')
-          s = s.replace('multipv: self.arrowCount) { lines in\n                let moves = lines.map { \$0.move }', 'multipv: self.arrowCount) { lines in\n                self.engineBusy = false\n                let moves = lines.map { \$0.move }.filter { \$0.count >= 4 }')
+          s = s.replace('multipv: self.arrowCount) { lines in\n                let moves = lines.map { $0.move }', 'multipv: self.arrowCount) { lines in\n                self.engineBusy = false\n                let moves = lines.map { $0.move }.filter { $0.count >= 4 }')
           s = s.replace('multipv: self.secondBestOn ? 2 : 1) { lines in\n                var pick = lines.first?.move', 'multipv: self.secondBestOn ? 2 : 1) { lines in\n                self.engineBusy = false\n                var pick = lines.first?.move')
           p.write_text(s)
           print('size', p.stat().st_size)
           assert 'orb.isHidden = true' in s
           assert 'engineBusy' in s
           print('ok')
-          "
+          PY
           wc -c FreeChessIOS/ViewController.swift
           grep -n 'orb.isHidden\|engineBusy\|FreeChess 1.6\|position:fixed' FreeChessIOS/ViewController.swift | head -20
 
@@ -64,39 +64,44 @@ jobs:
           cd sf/src
           SDK=$(xcrun -sdk iphoneos --show-sdk-path)
           CXX=$(xcrun -sdk iphoneos -f clang++)
-          FLAGS="-arch arm64 -isysroot \$SDK -miphoneos-version-min=15.0 -std=c++17 -O2 -DNDEBUG -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -Innue -Isyzygy -w"
+          FLAGS="-arch arm64 -isysroot $SDK -miphoneos-version-min=15.0 -std=c++17 -O2 -DNDEBUG -DUSE_PTHREADS -DIS_64BIT -DUSE_POPCNT -DUSE_NEON=8 -I. -Innue -Isyzygy -w"
           rm -f *.o nnue/*.o syzygy/*.o libstockfish.a 2>/dev/null || true
           FAIL=0
           find . -name '*.cpp' ! -name 'main.cpp' ! -path './universal/*' | sort > /tmp/sf_srcs.txt
+          echo "Sources:"
           wc -l /tmp/sf_srcs.txt
           while IFS= read -r f; do
-            out="\${f%.cpp}.o"
-            mkdir -p "\$(dirname "\$out")"
-            echo "CC \$f"
-            if ! \$CXX \$FLAGS -c "\$f" -o "\$out"; then
-              echo "FAIL \$f"
+            out="${f%.cpp}.o"
+            mkdir -p "$(dirname "$out")"
+            echo "CC $f"
+            if ! $CXX $FLAGS -c "$f" -o "$out"; then
+              echo "FAIL $f"
               FAIL=1
             fi
           done < /tmp/sf_srcs.txt
-          if [ "\$FAIL" -ne 0 ]; then exit 1; fi
+          if [ "$FAIL" -ne 0 ]; then
+            echo "Some objects failed"
+            exit 1
+          fi
           find . -name '*.o' > /tmp/sf_objs.txt
-          ar rcs libstockfish.a \$(cat /tmp/sf_objs.txt)
+          ar rcs libstockfish.a $(cat /tmp/sf_objs.txt)
           ranlib libstockfish.a
           ls -lh libstockfish.a
           mkdir -p ../../FreeChessIOS/Engine
           cp -f libstockfish.a ../../FreeChessIOS/Engine/libstockfish.a
+          echo "libstockfish.a ready"
 
       - name: Ensure AppIcon + Logo assets
         run: |
           set -euo pipefail
           python3 -m venv /tmp/fcvenv
           /tmp/fcvenv/bin/pip install --quiet pillow
-          /tmp/fcvenv/bin/python -c "
+          /tmp/fcvenv/bin/python - <<'PY'
           from pathlib import Path
           from PIL import Image, ImageDraw
           import math
           size = 1024
-          img = Image.new('RGB', (size, size), (0, 0, 0))
+          img = Image.new("RGB", (size, size), (0, 0, 0))
           d = ImageDraw.Draw(img)
           green = (125, 168, 83)
           cx, cy, rad = size/2, size*0.42, size*0.32
@@ -104,17 +109,19 @@ jobs:
           d.line(pts + [pts[0]], fill=green, width=28)
           d.polygon([(cx-size*0.14, size*0.78),(cx+size*0.14, size*0.78),(cx+size*0.11, size*0.55),(cx-size*0.11, size*0.55)], fill=green)
           d.rectangle([cx-size*0.08, size*0.42, cx+size*0.08, size*0.56], fill=green)
-          app = Path('FreeChessIOS/Assets.xcassets/AppIcon.appiconset')
+          d.rectangle([cx-size*0.025, size*0.22, cx+size*0.025, size*0.44], fill=green)
+          d.rectangle([cx-size*0.09, size*0.28, cx+size*0.09, size*0.325], fill=green)
+          app = Path("FreeChessIOS/Assets.xcassets/AppIcon.appiconset")
           app.mkdir(parents=True, exist_ok=True)
-          img.save(app / 'icon.png')
-          (app / 'Contents.json').write_text('{\"images\":[{\"filename\":\"icon.png\",\"idiom\":\"universal\",\"platform\":\"ios\",\"size\":\"1024x1024\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}')
-          logo = Path('FreeChessIOS/Assets.xcassets/Logo.imageset')
+          img.save(app / "icon.png")
+          (app / "Contents.json").write_text('{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}')
+          logo = Path("FreeChessIOS/Assets.xcassets/Logo.imageset")
           logo.mkdir(parents=True, exist_ok=True)
-          img.resize((256, 256)).save(logo / 'logo.png')
-          (logo / 'Contents.json').write_text('{\"images\":[{\"filename\":\"logo.png\",\"idiom\":\"universal\",\"scale\":\"1x\"},{\"idiom\":\"universal\",\"scale\":\"2x\"},{\"idiom\":\"universal\",\"scale\":\"3x\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}')
-          Path('FreeChessIOS/Assets.xcassets/Contents.json').write_text('{\"info\":{\"author\":\"xcode\",\"version\":1}}')
-          print('assets ok')
-          "
+          img.resize((256, 256)).save(logo / "logo.png")
+          (logo / "Contents.json").write_text('{"images":[{"filename":"logo.png","idiom":"universal","scale":"1x"},{"idiom":"universal","scale":"2x"},{"idiom":"universal","scale":"3x"}],"info":{"author":"xcode","version":1}}')
+          Path("FreeChessIOS/Assets.xcassets/Contents.json").write_text('{"info":{"author":"xcode","version":1}}')
+          print("assets ok")
+          PY
 
       - name: Patch versions
         run: |
@@ -125,8 +132,19 @@ jobs:
       - name: Build unsigned
         run: |
           set -euo pipefail
-          xcodebuild -project FreeChessIOS.xcodeproj -scheme FreeChessIOS -configuration Release -sdk iphoneos -derivedDataPath "$PWD/build/DD" CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=NO build 2>&1 | tee build.log
-          grep -E 'error:|fatal error:|ld:' build.log | tail -40 || true
+          set -o pipefail
+          xcodebuild \
+            -project FreeChessIOS.xcodeproj \
+            -scheme FreeChessIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$PWD/build/DD" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            build 2>&1 | tee build.log
+          grep -E "error:|fatal error:|ld:" build.log | tail -60 || true
 
       - name: Package IPA
         run: |
@@ -134,15 +152,23 @@ jobs:
           APP=$(find build/DD/Build/Products -name 'FreeChessIOS.app' -type d | head -1)
           echo "APP=$APP"
           test -n "$APP"
+          test -f "$APP/Info.plist"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
           test -f "$APP/$EXEC"
-          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || echo '?')
+          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || echo "?")
           echo "VERSION=$VER"
           du -sh "$APP"
-          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          if [ -f sf/src/nn-37f18f62d772.nnue ]; then
+            cp -f sf/src/nn-37f18f62d772.nnue "$APP/" || true
+          fi
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
           ditto -c -k --sequesterRsrc --keepParent Payload FreeChess-unsigned.ipa 2>/dev/null || zip -yr FreeChess-unsigned.ipa Payload
           ls -lh FreeChess-unsigned.ipa
+          unzip -t FreeChess-unsigned.ipa
           SIZE=$(stat -f%z FreeChess-unsigned.ipa)
+          echo "size=$SIZE"
           test "$SIZE" -gt 500000
           shasum -a 256 FreeChess-unsigned.ipa | tee FreeChess-unsigned.ipa.sha256
 
@@ -161,6 +187,12 @@ jobs:
           name: FreeChess 1.6 unsigned IPA #${{ github.run_number }}
           body: |
             FreeChess 1.6 — full-screen menu, hide orb on open, Stockfish arrows + auto-play guards.
+
+            - Menu a pantalla completa
+            - Orbe se oculta al abrir el menu y vuelve con X
+            - Flechas SVG fixed + opacidad alta (Stockfish multipv)
+            - Auto Play con engineBusy (sin reentradas)
+
             Sign with Sideloadly / Ksign / TrollStore.
             Commit: ${{ github.sha }}
           files: |
