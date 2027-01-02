@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>FreeChess — Downloads</title>
+  <meta name="description" content="FreeChess iOS 1.9 — Stockfish assistant for chess.com" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050505;
+      --card: #0c0c0e;
+      --card-border: #1a1a1e;
+      --text: #f2f2f2;
+      --muted: #8a8a92;
+      --green: #7da851;
+      --green-dim: rgba(125, 168, 81, 0.18);
+      --unavailable: rgba(0, 0, 0, 0.72);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(125, 168, 81, 0.08), transparent 60%),
+        var(--bg);
+      padding: 32px 20px 64px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 40px; }
+    header .brand {
+      font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 10px;
+    }
+    header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+    header h1 span { color: var(--green); }
+    header p { margin-top: 10px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 28px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 280px;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .card.available:hover {
+      border-color: rgba(125, 168, 81, 0.45);
+      transform: translateY(-2px);
+    }
+    .logo {
+      width: 72px; height: 72px; margin-bottom: 18px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .logo svg { width: 64px; height: 64px; }
+    .logo.gray svg { opacity: 0.45; filter: grayscale(1); }
+    .platform {
+      font-size: 20px; font-weight: 600; color: #fff;
+      letter-spacing: -0.01em; margin-bottom: 6px;
+    }
+    .sub { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+    .actions {
+      width: 100%; margin-top: auto;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; height: 46px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; text-decoration: none;
+      border: none; cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn-primary { background: var(--green); color: #0a0a0a; }
+    .btn-primary:hover { background: #8db85f; }
+    .btn-ghost {
+      background: transparent; color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .btn-ghost:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .overlay {
+      position: absolute; inset: 0;
+      background: var(--unavailable);
+      backdrop-filter: blur(2px);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px;
+      z-index: 2; border-radius: 20px;
+    }
+    .overlay .badge {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.16em;
+      text-transform: uppercase; color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 14px; border-radius: 999px;
+    }
+    .overlay .hint { font-size: 12px; color: var(--muted); }
+    footer {
+      margin-top: 48px; text-align: center;
+      color: var(--muted); font-size: 12px; line-height: 1.7;
+    }
+    footer a { color: var(--green); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    .note {
+      margin-top: 28px; padding: 16px 18px;
+      background: var(--green-dim);
+      border: 1px solid rgba(125, 168, 81, 0.25);
+      border-radius: 14px; font-size: 13px; color: #c8d9b0; line-height: 1.55;
+    }
+    .note strong { color: #e8f0d8; }
+    @media (max-width: 520px) {
+      header h1 { font-size: 24px; }
+      .card { min-height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">FreeChess</div>
+      <h1>Download <span>1.9</span></h1>
+      <p>Stockfish 18 assistant for chess.com · WebView build</p>
+    </header>
+
+    <div class="grid">
+      <article class="card available">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="#ffffff" xmlns="http://www.w3.org/2000/svg">
+            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+          </svg>
+        </div>
+        <div class="platform">iOS</div>
+        <div class="sub">iPhone · iPad · iOS 15+</div>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/ftrevino739-ctrl/FreeChessiOS/releases/download/v1.7.0-40/FreeChess-unsigned.ipa">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/>
+              <path d="M7 10l5 5 5-5"/>
+              <path d="M5 19h14"/>
+            </svg>
+            Direct Install
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/ftrevino739-ctrl/FreeChessiOS/releases/download/v1.7.0-40/FreeChess-unsigned.ipa">
+            IPA 1.9
+          </a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="logo gray" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="#9a9aa2" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 5.5L11 4.3v7.2H3V5.5zm0 8.2h8v7.2L3 19.7v-5.9zM12.5 4.1L21 3v8.5h-8.5V4.1zM12.5 13.5H21V22l-8.5-1.2v-7.3z"/>
+          </svg>
+        </div>
+        <div class="platform">Windows</div>
+        <div class="sub">x64 · Windows 10+</div>
+        <div class="actions">
+          <span class="btn btn-primary" style="opacity:0.35;pointer-events:none">Direct Install</span>
+          <span class="btn btn-ghost" style="opacity:0.35;pointer-events:none">IPA —</span>
+        </div>
+        <div class="overlay"><div class="badge">Unreleased</div><div class="hint">Unavailable</div></div>
+      </article>
+
+      <article class="card">
+        <div class="logo gray" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="#9a9aa2" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12.5 2c-.8 0-1.5.4-2 1-.4.5-.6 1.1-.5 1.8.1.8.5 1.5 1.1 2 .1.1.1.2.1.3-.2.1-.4.2-.6.4-.6.5-1 1.2-1.1 2 0 .3 0 .6.1.9-.9.4-1.5 1.3-1.5 2.3 0 .6.2 1.1.5 1.5-.3.5-.5 1.1-.4 1.7.1.9.7 1.6 1.5 1.9-.1.4-.1.8 0 1.2.2 1 1 1.7 2 1.8h.4c.5 1.2 1.7 2 3 2s2.5-.8 3-2h.3c1-.1 1.8-.8 2-1.8.1-.4.1-.8 0-1.2.8-.3 1.4-1 1.5-1.9.1-.6-.1-1.2-.4-1.7.3-.4.5-.9.5-1.5 0-1-.6-1.9-1.5-2.3.1-.3.1-.6.1-.9-.1-.8-.5-1.5-1.1-2-.2-.2-.4-.3-.6-.4 0-.1 0-.2.1-.3.6-.5 1-1.2 1.1-2 .1-.7-.1-1.3-.5-1.8-.5-.6-1.2-1-2-1-.3 0-.6.1-.9.2-.3-.1-.6-.2-.9-.2zm0 1.5c.3 0 .6.1.8.3.2.2.3.5.3.8s-.1.6-.3.8c-.2.2-.5.3-.8.3s-.6-.1-.8-.3c-.2-.2-.3-.5-.3-.8s.1-.6.3-.8c.2-.2.5-.3.8-.3z"/>
+          </svg>
+        </div>
+        <div class="platform">Linux</div>
+        <div class="sub">x64 · AppImage / deb</div>
+        <div class="actions">
+          <span class="btn btn-primary" style="opacity:0.35;pointer-events:none">Direct Install</span>
+          <span class="btn btn-ghost" style="opacity:0.35;pointer-events:none">IPA —</span>
+        </div>
+        <div class="overlay"><div class="badge">Unreleased</div><div class="hint">Unavailable</div></div>
+      </article>
+
+      <article class="card">
+        <div class="logo gray" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="#9a9aa2" xmlns="http://www.w3.org/2000/svg">
+            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+          </svg>
+        </div>
+        <div class="platform">macOS</div>
+        <div class="sub">Apple Silicon · Intel</div>
+        <div class="actions">
+          <span class="btn btn-primary" style="opacity:0.35;pointer-events:none">Direct Install</span>
+          <span class="btn btn-ghost" style="opacity:0.35;pointer-events:none">IPA —</span>
+        </div>
+        <div class="overlay"><div class="badge">Unreleased</div><div class="hint">Unavailable</div></div>
+      </article>
+
+      <article class="card">
+        <div class="logo gray" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="#9a9aa2" xmlns="http://www.w3.org/2000/svg">
+            <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.3-.15-.67-.04-.83.26l-1.88 3.24a11.46 11.46 0 0 0-8.94 0L5.65 5.71c-.16-.3-.53-.41-.83-.26-.3.16-.42.54-.26.85L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/>
+          </svg>
+        </div>
+        <div class="platform">Android</div>
+        <div class="sub">APK · arm64</div>
+        <div class="actions">
+          <span class="btn btn-primary" style="opacity:0.35;pointer-events:none">Direct Install</span>
+          <span class="btn btn-ghost" style="opacity:0.35;pointer-events:none">IPA —</span>
+        </div>
+        <div class="overlay"><div class="badge">Unreleased</div><div class="hint">Unavailable</div></div>
+      </article>
+    </div>
+
+    <div class="note">
+      <strong>iOS install.</strong>
+      IPA completo (~79 MB) con Stockfish + NNUE del release v1.7.0-40 (marcado 1.9).
+      Es <strong>unsigned</strong>: fírmalo en el dispositivo con KSign / NexStore usando el cert The Saudi British Bank (password NexCerts).
+      Borra installs viejas antes. Recomendado: <a href="https://sideloading.net/dns/" target="_blank" rel="noopener">NexRevokeDNS</a>.
+    </div>
+
+    <footer>
+      FreeChess · Stockfish 18 · chess-assistant patterns<br />
+      Release IPA: <a href="https://github.com/ftrevino739-ctrl/FreeChessiOS/releases/tag/v1.7.0-40" target="_blank" rel="noopener">v1.7.0-40</a>
+      · Certs: <a href="https://sideloading.net/" target="_blank" rel="noopener">sideloading.net</a>
+    </footer>
+  </div>
+</body>
+</html>
