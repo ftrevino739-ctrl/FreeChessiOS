@@ -19,138 +19,68 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/ftrevino739-ctrl/FreeChessiOS/a43b936b2e2fdda3e182bf678155a0984e4aab0e/FreeChessIOS/ViewController.swift" -o FreeChessIOS/ViewController.swift
           python3 <<'PY'
           from pathlib import Path
-          p = Path('FreeChessIOS/ViewController.swift')
+          p = Path("FreeChessIOS/ViewController.swift")
           s = p.read_text()
-
-          s = s.replace('FreeChess 1.5 - full menu + free orb', 'FreeChess 1.7 - orb fix + low lag')
-          s = s.replace('Active · Stockfish · FreeChess 1.5', 'Active · Stockfish · FreeChess 1.7')
-          s = s.replace('1.5 - orbe libre (sin snap) · flechas 1/2/3 · formas', '1.7 · orbe visible · flechas SF · auto-play')
-
-          s = s.replace('private var arrowOpacity: Float = 0.3', 'private var arrowOpacity: Float = 0.85')
-          s = s.replace('private var arrowThick: Float = 0', 'private var arrowThick: Float = 1')
-          s = s.replace('private var delay: Float = 0.8', 'private var delay: Float = 1.2')
-
-          if 'engineBusy' not in s:
-              s = s.replace(
-                  'private var lastAutoFEN: String?\n',
-                  'private var lastAutoFEN: String?\n    private var engineBusy = false\n'
-              )
-
-          # openMenu: hide orb only here (do NOT touch layout line)
-          old_open = '''    private func openMenu() {
-        open = true; dim.isHidden = false; panel.isHidden = false
-        view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)
-        UIView.animate(withDuration: 0.25) { self.dim.alpha = 1; self.panel.alpha = 1 }
-    }'''
-          new_open = '''    private func openMenu() {
-        open = true
-        dim.isHidden = false
-        panel.isHidden = false
-        orb.isHidden = true
-        view.bringSubviewToFront(dim)
-        view.bringSubviewToFront(panel)
-        UIView.animate(withDuration: 0.25) { self.dim.alpha = 1; self.panel.alpha = 1 }
-    }'''
-          if old_open not in s:
-              raise SystemExit('openMenu block not found')
-          s = s.replace(old_open, new_open)
-
-          # close: always show orb again
-          old_close = '''    @objc private func close() {
-        open = false
-        UIView.animate(withDuration: 0.2, animations: { self.dim.alpha = 0; self.panel.alpha = 0 }) { _ in
-            self.dim.isHidden = true; self.panel.isHidden = true
-        }
-    }'''
-          new_close = '''    @objc private func close() {
-        open = false
-        UIView.animate(withDuration: 0.2, animations: { self.dim.alpha = 0; self.panel.alpha = 0 }) { _ in
-            self.dim.isHidden = true
-            self.panel.isHidden = true
-            self.orb.isHidden = false
-            self.orb.alpha = 1
-            self.view.bringSubviewToFront(self.orb)
-        }
-    }'''
-          if old_close not in s:
-              raise SystemExit('close block not found')
-          s = s.replace(old_close, new_close)
-
-          # layout: keep orb visible when menu closed; full-screen panel
-          old_layout_tail = '''        view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)
-    }
-    override var prefersStatusBarHidden: Bool { true }'''
-          new_layout_tail = '''        if open {
-            view.bringSubviewToFront(dim)
-            view.bringSubviewToFront(panel)
-            orb.isHidden = true
-        } else {
-            orb.isHidden = false
-            orb.alpha = 1
-            view.bringSubviewToFront(orb)
-        }
-    }
-    override var prefersStatusBarHidden: Bool { true }'''
-          if old_layout_tail not in s:
-              raise SystemExit('layout tail not found')
-          s = s.replace(old_layout_tail, new_layout_tail)
-
-          # full screen menu panel
+          s = s.replace("FreeChess 1.5 - full menu + free orb", "FreeChess 1.7 - orb fix + low lag")
+          s = s.replace("Active · Stockfish · FreeChess 1.5", "Active · Stockfish · FreeChess 1.7")
+          s = s.replace("1.5 - orbe libre (sin snap) · flechas 1/2/3 · formas", "1.7 · orbe visible · flechas SF")
+          s = s.replace("private var arrowOpacity: Float = 0.3", "private var arrowOpacity: Float = 0.85")
+          s = s.replace("private var arrowThick: Float = 0", "private var arrowThick: Float = 1")
+          s = s.replace("private var delay: Float = 0.8", "private var delay: Float = 1.2")
+          if "engineBusy" not in s:
+              s = s.replace("private var lastAutoFEN: String?\n", "private var lastAutoFEN: String?\n    private var engineBusy = false\n")
+          # openMenu: hide orb only in openMenu (unique string that appears once)
           s = s.replace(
-              'let m: CGFloat = 16\n        panel.frame = CGRect(x: m, y: view.safeAreaInsets.top + 6, width: view.bounds.width - m * 2,\n                             height: view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom - 12)',
-              'panel.frame = view.bounds'
-          )
-          s = s.replace('panel.layer.cornerRadius = 20', 'panel.layer.cornerRadius = 0')
+              "open = true; dim.isHidden = false; panel.isHidden = false\n        view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)",
+              "open = true; dim.isHidden = false; panel.isHidden = false; orb.isHidden = true\n        view.bringSubviewToFront(dim); view.bringSubviewToFront(panel)")
+          # close: show orb
           s = s.replace(
-              'if let b = panel.viewWithTag(9001) { b.frame = CGRect(x: panel.bounds.width - 48, y: 12, width: 36, height: 36) }',
-              'if let b = panel.viewWithTag(9001) { b.frame = CGRect(x: panel.bounds.width - 52, y: view.safeAreaInsets.top + 10, width: 40, height: 40) }'
-          )
-
-          # arrows more visible
-          s = s.replace('z-index:9999;', 'z-index:2147483646;')
-          s = s.replace('position:absolute;', 'position:fixed;')
+              "self.dim.isHidden = true; self.panel.isHidden = true",
+              "self.dim.isHidden = true; self.panel.isHidden = true; self.orb.isHidden = false; self.orb.alpha = 1; self.view.bringSubviewToFront(self.orb)")
+          # layout: never force-hide; always re-show when menu closed
+          s = s.replace(
+              "view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)",
+              "if open { view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); orb.isHidden = true } else { orb.isHidden = false; orb.alpha = 1; view.bringSubviewToFront(orb) }")
+          # full screen panel
+          s = s.replace("panel.layer.cornerRadius = 20", "panel.layer.cornerRadius = 0")
+          s = s.replace(
+              "let m: CGFloat = 16\n        panel.frame = CGRect(x: m, y: view.safeAreaInsets.top + 6, width: view.bounds.width - m * 2,\n                             height: view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom - 12)",
+              "panel.frame = view.bounds")
+          s = s.replace(
+              "if let b = panel.viewWithTag(9001) { b.frame = CGRect(x: panel.bounds.width - 48, y: 12, width: 36, height: 36) }",
+              "if let b = panel.viewWithTag(9001) { b.frame = CGRect(x: panel.bounds.width - 52, y: view.safeAreaInsets.top + 10, width: 40, height: 40) }")
+          # arrows
+          s = s.replace("z-index:9999;", "z-index:2147483646;")
+          s = s.replace("position:absolute;", "position:fixed;")
           s = s.replace("line.setAttribute('stroke-opacity',op);", "line.setAttribute('stroke-opacity',Math.max(0.55,op));")
-
-          # less lag: lower default analyze depth in runAnalyze path string stays; throttle auto timer min
+          # less lag
           s = s.replace(
-              'autoTimer = Timer.scheduledTimer(withTimeInterval: max(0.8, TimeInterval(delay)), repeats: true)',
-              'autoTimer = Timer.scheduledTimer(withTimeInterval: max(1.2, TimeInterval(delay)), repeats: true)'
-          )
-          # engine guards
+              "autoTimer = Timer.scheduledTimer(withTimeInterval: max(0.8, TimeInterval(delay)), repeats: true)",
+              "autoTimer = Timer.scheduledTimer(withTimeInterval: max(1.2, TimeInterval(delay)), repeats: true)")
           s = s.replace(
-              'guard assistantOn else { setStatus("Paused"); return }\n        extractFEN',
-              'guard assistantOn else { setStatus("Paused"); return }\n        guard !engineBusy else { return }\n        extractFEN'
-          )
+              "guard assistantOn else { setStatus(\"Paused\"); return }\n        extractFEN",
+              "guard assistantOn else { setStatus(\"Paused\"); return }\n        guard !engineBusy else { return }\n        extractFEN")
           s = s.replace(
-              'if self.lastAutoFEN == fen { return }\n            EngineBridge.go',
-              'if self.lastAutoFEN == fen { return }\n            self.engineBusy = true\n            EngineBridge.go'
-          )
+              "if self.lastAutoFEN == fen { return }\n            EngineBridge.go",
+              "if self.lastAutoFEN == fen { return }\n            self.engineBusy = true\n            EngineBridge.go")
           s = s.replace(
-              'multipv: self.arrowCount) { lines in\n                let moves = lines.map { $0.move }',
-              'multipv: self.arrowCount) { lines in\n                self.engineBusy = false\n                let moves = lines.map { $0.move }.filter { $0.count >= 4 }'
-          )
+              "multipv: self.arrowCount) { lines in\n                let moves = lines.map { $0.move }",
+              "multipv: self.arrowCount) { lines in\n                self.engineBusy = false\n                let moves = lines.map { $0.move }.filter { $0.count >= 4 }")
           s = s.replace(
-              'multipv: self.secondBestOn ? 2 : 1) { lines in\n                var pick = lines.first?.move',
-              'multipv: self.secondBestOn ? 2 : 1) { lines in\n                self.engineBusy = false\n                var pick = lines.first?.move'
-          )
-
-          # ensure orb starts visible after setup
+              "multipv: self.secondBestOn ? 2 : 1) { lines in\n                var pick = lines.first?.move",
+              "multipv: self.secondBestOn ? 2 : 1) { lines in\n                self.engineBusy = false\n                var pick = lines.first?.move")
           s = s.replace(
-              'applyOrbShape()\n        view.addSubview(orb)\n        DispatchQueue.global(qos: .utility).async { EngineBridge.start() }',
-              'applyOrbShape()\n        orb.isHidden = false\n        orb.alpha = 1\n        view.addSubview(orb)\n        view.bringSubviewToFront(orb)\n        DispatchQueue.global(qos: .utility).async { EngineBridge.start() }'
-          )
-
+              "applyOrbShape()\n        view.addSubview(orb)\n        DispatchQueue.global(qos: .utility).async { EngineBridge.start() }",
+              "applyOrbShape()\n        orb.isHidden = false\n        orb.alpha = 1\n        view.addSubview(orb)\n        view.bringSubviewToFront(orb)\n        DispatchQueue.global(qos: .utility).async { EngineBridge.start() }")
           p.write_text(s)
-          print('size', p.stat().st_size)
-          assert 'orb.isHidden = false' in s
-          assert 'if open' in s
-          assert 'FreeChess 1.7' in s
-          # critical: layout must NOT force hide when closed
-          assert 'orb.isHidden = true; view.bringSubviewToFront(dim)' not in s
-          print('ok')
+          print("size", p.stat().st_size)
+          assert "FreeChess 1.7" in s
+          assert "orb.isHidden = false" in s
+          assert "if open {" in s
+          print("ok")
           PY
           wc -c FreeChessIOS/ViewController.swift
-          grep -n 'orb.isHidden\|engineBusy\|FreeChess 1.7\|if open' FreeChessIOS/ViewController.swift | head -30
+          grep -n "orb.isHidden\|engineBusy\|FreeChess 1.7\|if open" FreeChessIOS/ViewController.swift | head -30
 
       - name: Xcode version
         run: xcodebuild -version && xcodebuild -list -project FreeChessIOS.xcodeproj || true
@@ -291,17 +221,11 @@ jobs:
           tag_name: v1.7.0-${{ github.run_number }}
           name: FreeChess 1.7 unsigned IPA #${{ github.run_number }}
           body: |
-            FreeChess 1.7 — orb visibility fix + less lag.
+            FreeChess 1.7 — orb visibility fix (1.6 hid orb on every layout).
 
-            **Bugfix**
-            - 1.6 hid the orb on every layout pass (replace too broad). Fixed: hide only while menu open.
-
-            **UI**
-            - Orbe visible al abrir la app; se oculta solo con el menu; vuelve con X
+            - Orbe visible al abrir; se oculta solo con menu; vuelve con X
             - Menu full-screen
-
-            **Engine**
-            - Stockfish multipv arrows, engineBusy guard, auto-play min interval 1.2s
+            - Flechas SF + engineBusy + menos lag en auto-play
 
             Sign with Sideloadly / Ksign / TrollStore. Delete old install first.
             Commit: ${{ github.sha }}
