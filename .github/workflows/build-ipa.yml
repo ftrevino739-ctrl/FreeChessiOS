@@ -13,74 +13,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restore + patch ViewController 1.7
+      - name: Assemble ViewController 1.8
         run: |
           set -euo pipefail
-          curl -fsSL "https://raw.githubusercontent.com/ftrevino739-ctrl/FreeChessiOS/a43b936b2e2fdda3e182bf678155a0984e4aab0e/FreeChessIOS/ViewController.swift" -o FreeChessIOS/ViewController.swift
           python3 <<'PY'
+          import base64, zlib
           from pathlib import Path
-          p = Path("FreeChessIOS/ViewController.swift")
-          s = p.read_text()
-          s = s.replace("FreeChess 1.5 - full menu + free orb", "FreeChess 1.7 - orb fix + low lag")
-          s = s.replace("Active · Stockfish · FreeChess 1.5", "Active · Stockfish · FreeChess 1.7")
-          s = s.replace("1.5 - orbe libre (sin snap) · flechas 1/2/3 · formas", "1.7 · orbe visible · flechas SF")
-          s = s.replace("private var arrowOpacity: Float = 0.3", "private var arrowOpacity: Float = 0.85")
-          s = s.replace("private var arrowThick: Float = 0", "private var arrowThick: Float = 1")
-          s = s.replace("private var delay: Float = 0.8", "private var delay: Float = 1.2")
-          if "engineBusy" not in s:
-              s = s.replace("private var lastAutoFEN: String?\n", "private var lastAutoFEN: String?\n    private var engineBusy = false\n")
-          # openMenu: hide orb only in openMenu (unique string that appears once)
-          s = s.replace(
-              "open = true; dim.isHidden = false; panel.isHidden = false\n        view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)",
-              "open = true; dim.isHidden = false; panel.isHidden = false; orb.isHidden = true\n        view.bringSubviewToFront(dim); view.bringSubviewToFront(panel)")
-          # close: show orb
-          s = s.replace(
-              "self.dim.isHidden = true; self.panel.isHidden = true",
-              "self.dim.isHidden = true; self.panel.isHidden = true; self.orb.isHidden = false; self.orb.alpha = 1; self.view.bringSubviewToFront(self.orb)")
-          # layout: never force-hide; always re-show when menu closed
-          s = s.replace(
-              "view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)",
-              "if open { view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); orb.isHidden = true } else { orb.isHidden = false; orb.alpha = 1; view.bringSubviewToFront(orb) }")
-          # full screen panel
-          s = s.replace("panel.layer.cornerRadius = 20", "panel.layer.cornerRadius = 0")
-          s = s.replace(
-              "let m: CGFloat = 16\n        panel.frame = CGRect(x: m, y: view.safeAreaInsets.top + 6, width: view.bounds.width - m * 2,\n                             height: view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom - 12)",
-              "panel.frame = view.bounds")
-          s = s.replace(
-              "if let b = panel.viewWithTag(9001) { b.frame = CGRect(x: panel.bounds.width - 48, y: 12, width: 36, height: 36) }",
-              "if let b = panel.viewWithTag(9001) { b.frame = CGRect(x: panel.bounds.width - 52, y: view.safeAreaInsets.top + 10, width: 40, height: 40) }")
-          # arrows
-          s = s.replace("z-index:9999;", "z-index:2147483646;")
-          s = s.replace("position:absolute;", "position:fixed;")
-          s = s.replace("line.setAttribute('stroke-opacity',op);", "line.setAttribute('stroke-opacity',Math.max(0.55,op));")
-          # less lag
-          s = s.replace(
-              "autoTimer = Timer.scheduledTimer(withTimeInterval: max(0.8, TimeInterval(delay)), repeats: true)",
-              "autoTimer = Timer.scheduledTimer(withTimeInterval: max(1.2, TimeInterval(delay)), repeats: true)")
-          s = s.replace(
-              "guard assistantOn else { setStatus(\"Paused\"); return }\n        extractFEN",
-              "guard assistantOn else { setStatus(\"Paused\"); return }\n        guard !engineBusy else { return }\n        extractFEN")
-          s = s.replace(
-              "if self.lastAutoFEN == fen { return }\n            EngineBridge.go",
-              "if self.lastAutoFEN == fen { return }\n            self.engineBusy = true\n            EngineBridge.go")
-          s = s.replace(
-              "multipv: self.arrowCount) { lines in\n                let moves = lines.map { $0.move }",
-              "multipv: self.arrowCount) { lines in\n                self.engineBusy = false\n                let moves = lines.map { $0.move }.filter { $0.count >= 4 }")
-          s = s.replace(
-              "multipv: self.secondBestOn ? 2 : 1) { lines in\n                var pick = lines.first?.move",
-              "multipv: self.secondBestOn ? 2 : 1) { lines in\n                self.engineBusy = false\n                var pick = lines.first?.move")
-          s = s.replace(
-              "applyOrbShape()\n        view.addSubview(orb)\n        DispatchQueue.global(qos: .utility).async { EngineBridge.start() }",
-              "applyOrbShape()\n        orb.isHidden = false\n        orb.alpha = 1\n        view.addSubview(orb)\n        view.bringSubviewToFront(orb)\n        DispatchQueue.global(qos: .utility).async { EngineBridge.start() }")
-          p.write_text(s)
-          print("size", p.stat().st_size)
-          assert "FreeChess 1.7" in s
-          assert "orb.isHidden = false" in s
-          assert "if open {" in s
+          b64 = "".join(Path(f"FreeChessIOS/vc18.b64.{i}").read_text().strip() for i in range(3))
+          raw = zlib.decompress(base64.b64decode(b64))
+          Path("FreeChessIOS/ViewController.swift").write_bytes(raw)
+          print("assembled", len(raw))
+          text = raw.decode()
+          assert "FreeChess 1.8" in text
+          assert "buildDashboardChrome" in text
+          assert "engineBusy" in text
           print("ok")
           PY
           wc -c FreeChessIOS/ViewController.swift
-          grep -n "orb.isHidden\|engineBusy\|FreeChess 1.7\|if open" FreeChessIOS/ViewController.swift | head -30
+          grep -n "FreeChess 1.8\|buildDashboardChrome\|engineBusy\|decidePolicyFor" FreeChessIOS/ViewController.swift | head -20
 
       - name: Xcode version
         run: xcodebuild -version && xcodebuild -list -project FreeChessIOS.xcodeproj || true
@@ -138,7 +88,7 @@ jobs:
           size = 1024
           img = Image.new("RGB", (size, size), (0, 0, 0))
           d = ImageDraw.Draw(img)
-          green = (125, 168, 83)
+          green = (115, 184, 90)
           cx, cy, rad = size/2, size*0.42, size*0.32
           pts = [(cx + rad * math.cos(i * math.pi / 3 - math.pi / 2), cy + rad * math.sin(i * math.pi / 3 - math.pi / 2)) for i in range(6)]
           d.line(pts + [pts[0]], fill=green, width=28)
@@ -160,8 +110,8 @@ jobs:
 
       - name: Patch versions
         run: |
-          sed -i '' 's/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.7/' FreeChessIOS.xcodeproj/project.pbxproj
-          sed -i '' 's/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = 7/' FreeChessIOS.xcodeproj/project.pbxproj
+          sed -i '' 's/MARKETING_VERSION = [^;]*/MARKETING_VERSION = 1.8/' FreeChessIOS.xcodeproj/project.pbxproj
+          sed -i '' 's/CURRENT_PROJECT_VERSION = [^;]*/CURRENT_PROJECT_VERSION = 8/' FreeChessIOS.xcodeproj/project.pbxproj
           grep MARKETING_VERSION FreeChessIOS.xcodeproj/project.pbxproj | head -2
 
       - name: Build unsigned
@@ -215,17 +165,24 @@ jobs:
             FreeChess-unsigned.ipa.sha256
           if-no-files-found: error
 
-      - name: Release v1.7
+      - name: Release v1.8
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.7.0-${{ github.run_number }}
-          name: FreeChess 1.7 unsigned IPA #${{ github.run_number }}
+          tag_name: v1.8.0-${{ github.run_number }}
+          name: FreeChess 1.8 unsigned IPA #${{ github.run_number }}
           body: |
-            FreeChess 1.7 — orb visibility fix (1.6 hid orb on every layout).
+            FreeChess 1.8 — dashboard UI (2 colors) + safer auto-play + live arrows.
 
-            - Orbe visible al abrir; se oculta solo con menu; vuelve con X
-            - Menu full-screen
-            - Flechas SF + engineBusy + menos lag en auto-play
+            **UI**
+            - Dashboard estilo Arceus: sidebar Home/Engine/Display/Auto/More
+            - Solo 2 colores (dark + green), sin neon
+            - Orbe visible; se oculta con menu; vuelve con X
+
+            **Engine**
+            - FEN extractor mas robusto (shadow + light DOM)
+            - Flechas live analysis cada ~2.2s
+            - Auto Play sin salir de chess.com (navigation policy)
+            - engineBusy + playingMove guards (sin crash)
 
             Sign with Sideloadly / Ksign / TrollStore. Delete old install first.
             Commit: ${{ github.sha }}
