@@ -16,10 +16,8 @@ jobs:
       - name: Restore + patch ViewController 1.6
         run: |
           set -euo pipefail
-          # Restore last known-good VC body then apply 1.6 behaviour patches
-          curl -fsSL "https://raw.githubusercontent.com/ftrevino739-ctrl/FreeChessiOS/a43b936b2e2fdda3e182bf678155a0984e4aab0e/FreeChessIOS/ViewController.swift" \
-            -o FreeChessIOS/ViewController.swift
-          python3 - <<'PY'
+          curl -fsSL "https://raw.githubusercontent.com/ftrevino739-ctrl/FreeChessiOS/a43b936b2e2fdda3e182bf678155a0984e4aab0e/FreeChessIOS/ViewController.swift" -o FreeChessIOS/ViewController.swift
+          python3 <<'PY'
           from pathlib import Path
           p = Path('FreeChessIOS/ViewController.swift')
           s = p.read_text()
@@ -30,110 +28,29 @@ jobs:
           s = s.replace('private var arrowThick: Float = 0', 'private var arrowThick: Float = 1')
           s = s.replace('private var delay: Float = 0.8', 'private var delay: Float = 1.2')
           if 'engineBusy' not in s:
-              s = s.replace('private var lastAutoFEN: String?\n',
-                            'private var lastAutoFEN: String?\n    private var engineBusy = false\n')
-          s = s.replace(
-          '''    private func openMenu() {
-        open = true; dim.isHidden = false; panel.isHidden = false
-        view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)
-        UIView.animate(withDuration: 0.25) { self.dim.alpha = 1; self.panel.alpha = 1 }
-    }''',
-          '''    private func openMenu() {
-        open = true
-        dim.isHidden = false
-        panel.isHidden = false
-        orb.isHidden = true
-        view.bringSubviewToFront(dim)
-        view.bringSubviewToFront(panel)
-        UIView.animate(withDuration: 0.28) { self.dim.alpha = 1; self.panel.alpha = 1 }
-    }''')
-          s = s.replace(
-          '''    @objc private func close() {
-        open = false
-        UIView.animate(withDuration: 0.2, animations: { self.dim.alpha = 0; self.panel.alpha = 0 }) { _ in
-            self.dim.isHidden = true; self.panel.isHidden = true
-        }
-    }''',
-          '''    @objc private func close() {
-        open = false
-        UIView.animate(withDuration: 0.22, animations: { self.dim.alpha = 0; self.panel.alpha = 0 }) { _ in
-            self.dim.isHidden = true
-            self.panel.isHidden = true
-            self.orb.isHidden = false
-            self.view.bringSubviewToFront(self.orb)
-        }
-    }''')
-          s = s.replace(
-          '''        let m: CGFloat = 16
-        panel.frame = CGRect(x: m, y: view.safeAreaInsets.top + 6, width: view.bounds.width - m * 2,
-                             height: view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom - 12)
-        if let b = panel.viewWithTag(9001) { b.frame = CGRect(x: panel.bounds.width - 48, y: 12, width: 36, height: 36) }''',
-          '''        panel.frame = view.bounds
-        if let b = panel.viewWithTag(9001) {
-            b.frame = CGRect(x: panel.bounds.width - 52, y: view.safeAreaInsets.top + 10, width: 40, height: 40)
-        }''')
-          s = s.replace(
-              'panel.backgroundColor = UIColor(red: 0.07, green: 0.07, blue: 0.08, alpha: 0.97)\n        panel.layer.cornerRadius = 20',
-              'panel.backgroundColor = UIColor(red: 0.06, green: 0.06, blue: 0.08, alpha: 0.94)\n        panel.layer.cornerRadius = 0')
-          s = s.replace(
-              "svg.setAttribute('style','position:absolute;left:'+rect.left+'px;top:'+rect.top+'px;width:'+size+'px;height:'+size+'px;pointer-events:none;z-index:9999;');",
-              "svg.setAttribute('style','position:fixed;left:'+rect.left+'px;top:'+rect.top+'px;width:'+size+'px;height:'+size+'px;pointer-events:none;z-index:2147483646;');")
-          s = s.replace(
-              "line.setAttribute('stroke-opacity',op);",
-              "line.setAttribute('stroke-opacity',Math.max(0.55,op));line.setAttribute('stroke-linecap','round');")
-          s = s.replace(
-          '''    private func runAnalyze() {
-        guard assistantOn else { setStatus("Paused"); return }
-        extractFEN { [weak self] fen in
-            guard let self = self, let fen = fen else { self?.setStatus("No FEN"); return }
-            EngineBridge.go(fen: fen, depth: self.useMaia ? 8 : 12, elo: Int(self.elo), multipv: self.arrowCount) { lines in
-                let moves = lines.map { $0.move }
-                guard !moves.isEmpty else { self.setStatus("Sin lineas"); return }
-                self.drawArrows(uciMoves: moves) { _ in self.setStatus("→ \(moves[0])") }
-            }
-        }
-    }''',
-          '''    private func runAnalyze() {
-        guard assistantOn else { setStatus("Paused"); return }
-        guard !engineBusy else { return }
-        extractFEN { [weak self] fen in
-            guard let self = self, let fen = fen else { self?.setStatus("No FEN"); return }
-            self.engineBusy = true
-            EngineBridge.go(fen: fen, depth: self.useMaia ? 8 : 12, elo: Int(self.elo), multipv: self.arrowCount) { lines in
-                self.engineBusy = false
-                let moves = lines.map { $0.move }.filter { $0.count >= 4 }
-                guard !moves.isEmpty else { self.setStatus("Sin lineas"); return }
-                self.drawArrows(uciMoves: moves) { _ in self.setStatus("→ \(moves[0])") }
-            }
-        }
-    }''')
-          s = s.replace(
-          '''    private func runPlayMove() {
-        guard assistantOn else { return }
-        extractFEN { [weak self] fen in
-            guard let self = self, let fen = fen else { return }
-            if self.lastAutoFEN == fen { return }
-            EngineBridge.go''',
-          '''    private func runPlayMove() {
-        guard assistantOn else { return }
-        guard !engineBusy else { return }
-        extractFEN { [weak self] fen in
-            guard let self = self, let fen = fen else { return }
-            if self.lastAutoFEN == fen { return }
-            self.engineBusy = true
-            EngineBridge.go''')
-          # release engineBusy on result path
-          s = s.replace(
-              'EngineBridge.go(fen: fen, depth: 12, elo: Int(self.elo), multipv: self.secondBestOn ? 2 : 1) { lines in\n                var pick = lines.first?.move',
-              'EngineBridge.go(fen: fen, depth: 12, elo: Int(self.elo), multipv: self.secondBestOn ? 2 : 1) { lines in\n                self.engineBusy = false\n                var pick = lines.first?.move')
-          s = s.replace(
-              'scroll.frame = CGRect(x: 14, y: 52, width: panel.bounds.width - 28, height: panel.bounds.height - 66)',
-              'scroll.frame = CGRect(x: 16, y: max(56, view.safeAreaInsets.top + 52), width: panel.bounds.width - 32, height: panel.bounds.height - max(72, view.safeAreaInsets.top + 52) - max(20, view.safeAreaInsets.bottom))')
+              s = s.replace('private var lastAutoFEN: String?\n', 'private var lastAutoFEN: String?\n    private var engineBusy = false\n')
+          # hide orb on open
+          s = s.replace('view.bringSubviewToFront(dim); view.bringSubviewToFront(panel); view.bringSubviewToFront(orb)', 'orb.isHidden = true; view.bringSubviewToFront(dim); view.bringSubviewToFront(panel)')
+          # show orb on close
+          s = s.replace('self.dim.isHidden = true; self.panel.isHidden = true', 'self.dim.isHidden = true; self.panel.isHidden = true; self.orb.isHidden = false; self.view.bringSubviewToFront(self.orb)')
+          # full screen panel
+          s = s.replace('let m: CGFloat = 16\n        panel.frame = CGRect(x: m, y: view.safeAreaInsets.top + 6, width: view.bounds.width - m * 2,\n                             height: view.bounds.height - view.safeAreaInsets.top - view.safeAreaInsets.bottom - 12)', 'panel.frame = view.bounds')
+          s = s.replace('panel.layer.cornerRadius = 20', 'panel.layer.cornerRadius = 0')
+          # arrows more visible
+          s = s.replace("z-index:9999;", "z-index:2147483646;")
+          s = s.replace("position:absolute;", "position:fixed;")
+          s = s.replace("line.setAttribute('stroke-opacity',op);", "line.setAttribute('stroke-opacity',Math.max(0.55,op));line.setAttribute('stroke-linecap','round');")
+          # serialize engine
+          s = s.replace('guard assistantOn else { setStatus("Paused"); return }\n        extractFEN', 'guard assistantOn else { setStatus("Paused"); return }\n        guard !engineBusy else { return }\n        extractFEN')
+          s = s.replace('guard assistantOn else { return }\n        extractFEN { [weak self] fen in\n            guard let self = self, let fen = fen else { return }\n            if self.lastAutoFEN == fen { return }\n            EngineBridge.go', 'guard assistantOn else { return }\n        guard !engineBusy else { return }\n        extractFEN { [weak self] fen in\n            guard let self = self, let fen = fen else { return }\n            if self.lastAutoFEN == fen { return }\n            self.engineBusy = true\n            EngineBridge.go')
+          s = s.replace('EngineBridge.go(fen: fen, depth: self.useMaia ? 8 : 12, elo: Int(self.elo), multipv: self.arrowCount) { lines in\n                let moves = lines.map { $0.move }', 'EngineBridge.go(fen: fen, depth: self.useMaia ? 8 : 12, elo: Int(self.elo), multipv: self.arrowCount) { lines in\n                self.engineBusy = false\n                let moves = lines.map { $0.move }.filter { $0.count >= 4 }')
+          s = s.replace('EngineBridge.go(fen: fen, depth: 12, elo: Int(self.elo), multipv: self.secondBestOn ? 2 : 1) { lines in\n                var pick = lines.first?.move', 'EngineBridge.go(fen: fen, depth: 12, elo: Int(self.elo), multipv: self.secondBestOn ? 2 : 1) { lines in\n                self.engineBusy = false\n                var pick = lines.first?.move')
           p.write_text(s)
-          print('patched', p.stat().st_size)
+          print('size', p.stat().st_size)
           assert 'orb.isHidden = true' in s
           assert 'engineBusy' in s
           assert 'FreeChess 1.6' in s
+          print('ok')
           PY
           wc -c FreeChessIOS/ViewController.swift
           grep -n "orb.isHidden\|engineBusy\|FreeChess 1.6\|position:fixed" FreeChessIOS/ViewController.swift | head -20
@@ -277,13 +194,12 @@ jobs:
           tag_name: v1.6.0-${{ github.run_number }}
           name: FreeChess 1.6 unsigned IPA #${{ github.run_number }}
           body: |
-            FreeChess 1.6 — menu full-screen, orb hides on open, Stockfish arrows + auto-play guards.
+            FreeChess 1.6 — full-screen menu, hide orb on open, Stockfish arrows + auto-play guards.
 
-            - Menú a pantalla completa
-            - Orbe se oculta al abrir el menú y vuelve con X
+            - Menu a pantalla completa
+            - Orbe se oculta al abrir el menu y vuelve con X
             - Flechas SVG fixed + opacidad alta (Stockfish multipv)
             - Auto Play con engineBusy (sin reentradas)
-            - Clicks por coordenadas en el tablero
 
             Sign with Sideloadly / Ksign / TrollStore.
             Commit: ${{ github.sha }}
